@@ -1,14 +1,18 @@
 package com.cach3.relicloot;
 
 import java.util.EnumSet;
+import java.util.List;
 import java.util.UUID;
 
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
@@ -46,6 +50,11 @@ public class Mercenary extends PathfinderMob implements RangedAttackMob {
     private UUID owner;
     private boolean staying;
     private boolean archer;
+    private boolean citizen;
+    private boolean royal;
+    private Job job = Job.NONE;
+    private BlockPos home = BlockPos.ZERO;
+    private Goal combat;
 
     public Mercenary(EntityType<? extends Mercenary> type, Level level) {
         super(type, level);
@@ -70,7 +79,112 @@ public class Mercenary extends PathfinderMob implements RangedAttackMob {
         setDropChance(EquipmentSlot.MAINHAND, 0.0F);
         setPersistenceRequired();
         setCustomName(Component.literal(ranged ? "Hired Archer" : "Hired Blade"));
+        randomHeight();
         addCombatGoal();
+    }
+
+    private static final String[] MALE = {"Aldric", "Borin", "Cassian", "Doran", "Emeric", "Stavros", "Nikos", "Osric"};
+    private static final String[] FEMALE = {"Alys", "Brenna", "Celia", "Daphne", "Elena", "Maren", "Thalia", "Wren"};
+
+    public void settle(Player player, BlockPos where) {
+        owner = player.getUUID();
+        citizen = true;
+        home = where;
+        int skin = random.nextInt(SKINS);
+        entityData.set(SKIN, skin);
+        String[] names = skin < 2 ? MALE : FEMALE;
+        setCustomName(Component.literal(names[random.nextInt(names.length)]));
+        setPersistenceRequired();
+        randomHeight();
+    }
+
+    private void randomHeight() {
+        var scale = getAttribute(Attributes.SCALE);
+        if (scale != null) scale.setBaseValue(0.9 + random.nextDouble() * 0.2);
+    }
+
+    private boolean fights() {
+        return !citizen || job.fights();
+    }
+
+    private boolean follows() {
+        return !citizen || royal;
+    }
+
+    /** Changes a citizen's job, swapping tools and combat behaviour. */
+    private void setJob(Player player, Job next, List<Integer> stats) {
+        giveBack(player, EquipmentSlot.MAINHAND);
+        job = next;
+        if (!next.fights()) royal = false;
+        archer = next == Job.ARCHER;
+        ItemStack tool = new ItemStack(next.tool);
+        if (!tool.isEmpty()) {
+            tool.set(RelicLoot.ISSUED, true);
+            setDropChance(EquipmentSlot.MAINHAND, 0.0F);
+        }
+        setItemSlot(EquipmentSlot.MAINHAND, tool);
+        // Endurance makes tougher fighters, strength hits harder.
+        var health = getAttribute(Attributes.MAX_HEALTH);
+        if (health != null) health.setBaseValue(20 + stats.get(3) * 2);
+        var damage = getAttribute(Attributes.ATTACK_DAMAGE);
+        if (damage != null) damage.setBaseValue(1 + stats.get(0) * 0.3);
+        setHealth(getMaxHealth());
+        addCombatGoal();
+    }
+
+    public void handleAction(ServerPlayer player, int action) {
+        if (!citizen || !player.getUUID().equals(owner) || distanceToSqr(player) > 64) return;
+        TownData.Town town = Towns.townOf(player.level().getServer(), owner);
+        if (town == null) return;
+        TownData.Member member = town.members.get(getUUID().toString());
+        if (member == null) return;
+
+        if (action == CitizenPayloads.Action.ROYAL) {
+            if (!job.fights()) return;
+            if (!royal && royalGuards(player) >= 4) {
+                say(player, "You already have 4 royal guards.");
+                return;
+            }
+            royal = !royal;
+            say(player, royal ? "My life for yours." : "Back to guarding the town.");
+        } else if (action >= 0 && action < Job.values().length) {
+            member.job = action;
+            member.work = 0;
+            setJob(player, Job.byIndex(action), member.stats);
+            Towns.data(player.level().getServer()).setDirty();
+        }
+    }
+
+    private int royalGuards(ServerPlayer player) {
+        return player.level().getEntitiesOfClass(Mercenary.class, player.getBoundingBox().inflate(64),
+                other -> other.royal && player.getUUID().equals(other.owner)).size();
+    }
+
+    private void openScreen(Player player) {
+        if (!(player instanceof ServerPlayer serverPlayer)) return;
+        TownData.Town town = Towns.townOf(serverPlayer.level().getServer(), owner);
+        TownData.Member member = town == null ? null : town.members.get(getUUID().toString());
+        if (member == null) {
+            say(player, "I have no town to serve.");
+            return;
+        }
+        int[] stats = member.stats.stream().mapToInt(Integer::intValue).toArray();
+        ServerPlayNetworking.send(serverPlayer,
+                new CitizenPayloads.Open(getId(), getName().getString(), member.job, stats, royal));
+    }
+
+    private void leaveTown() {
+        if (!citizen || !(level() instanceof ServerLevel level)) return;
+        TownData.Town town = Towns.townOf(level.getServer(), owner);
+        if (town != null && town.members.remove(getUUID().toString()) != null) {
+            Towns.data(level.getServer()).setDirty();
+        }
+    }
+
+    @Override
+    public void die(DamageSource source) {
+        leaveTown();
+        super.die(source);
     }
 
     public int skin() {
@@ -87,25 +201,33 @@ public class Mercenary extends PathfinderMob implements RangedAttackMob {
     protected void registerGoals() {
         goalSelector.addGoal(0, new FloatGoal(this));
         goalSelector.addGoal(3, new FollowOwnerGoal());
+        goalSelector.addGoal(4, new TownLifeGoal());
         goalSelector.addGoal(5, new LookAtPlayerGoal(this, Player.class, 8.0F));
     }
 
     private void addCombatGoal() {
-        goalSelector.addGoal(2, archer
+        if (combat != null) goalSelector.removeGoal(combat);
+        combat = null;
+        if (!fights()) {
+            setTarget(null);
+            return;
+        }
+        combat = archer
                 ? new RangedAttackGoal(this, 1.0, 30, 16.0F)
-                : new MeleeAttackGoal(this, 1.15, true));
+                : new MeleeAttackGoal(this, 1.15, true);
+        goalSelector.addGoal(2, combat);
     }
 
     @Override
     protected void customServerAiStep(ServerLevel level) {
         super.customServerAiStep(level);
         if (tickCount % 100 == 0 && getTarget() == null) heal(1.0F);
-        if (tickCount % 10 != 0) return;
+        if (tickCount % 10 != 0 || !fights()) return;
         LivingEntity target = getTarget();
         if (target != null && (!target.isAlive() || distanceToSqr(target) > 32 * 32)) setTarget(null);
         if (getTarget() != null) return;
 
-        Player boss = owner();
+        Player boss = follows() ? owner() : null;
         LivingEntity next = null;
         if (boss != null) {
             next = boss.getLastHurtByMob();
@@ -156,6 +278,8 @@ public class Mercenary extends PathfinderMob implements RangedAttackMob {
         if (held.isEmpty() && player.isShiftKeyDown()) {
             for (EquipmentSlot slot : EquipmentSlot.values()) giveBack(player, slot);
             say(player, "Here's your gear.");
+        } else if (held.isEmpty() && citizen) {
+            openScreen(player);
         } else if (held.isEmpty()) {
             staying = !staying;
             getNavigation().stop();
@@ -163,6 +287,7 @@ public class Mercenary extends PathfinderMob implements RangedAttackMob {
         } else if (held.is(Items.PAPER) && player.isShiftKeyDown()) {
             for (EquipmentSlot slot : EquipmentSlot.values()) giveBack(player, slot);
             say(player, "Contract over. Farewell.");
+            leaveTown();
             discard();
         } else {
             Equippable equippable = held.get(DataComponents.EQUIPPABLE);
@@ -205,6 +330,10 @@ public class Mercenary extends PathfinderMob implements RangedAttackMob {
         if (owner != null) output.putString("Owner", owner.toString());
         output.putBoolean("Staying", staying);
         output.putBoolean("Archer", archer);
+        output.putBoolean("Citizen", citizen);
+        output.putBoolean("Royal", royal);
+        output.putInt("Job", job.ordinal());
+        output.putLong("Home", home.asLong());
         output.putInt("Skin", skin());
     }
 
@@ -214,8 +343,37 @@ public class Mercenary extends PathfinderMob implements RangedAttackMob {
         owner = input.getString("Owner").map(UUID::fromString).orElse(null);
         staying = input.getBooleanOr("Staying", false);
         archer = input.getBooleanOr("Archer", false);
+        citizen = input.getBooleanOr("Citizen", false);
+        royal = input.getBooleanOr("Royal", false);
+        job = Job.byIndex(input.getIntOr("Job", 0));
+        home = BlockPos.of(input.getLongOr("Home", 0L));
         entityData.set(SKIN, input.getIntOr("Skin", 0));
         addCombatGoal();
+    }
+
+    /** Citizens stroll around home and walk back if they stray. */
+    private class TownLifeGoal extends Goal {
+        TownLifeGoal() {
+            setFlags(EnumSet.of(Flag.MOVE));
+        }
+
+        @Override
+        public boolean canUse() {
+            return citizen && !royal && getTarget() == null && random.nextInt(60) == 0;
+        }
+
+        @Override
+        public void start() {
+            boolean strayed = distanceToSqr(home.getX(), home.getY(), home.getZ()) > 144;
+            double x = home.getX() + 0.5 + (strayed ? 0 : random.nextInt(17) - 8);
+            double z = home.getZ() + 0.5 + (strayed ? 0 : random.nextInt(17) - 8);
+            getNavigation().moveTo(x, home.getY(), z, 0.8);
+        }
+
+        @Override
+        public boolean canContinueToUse() {
+            return getTarget() == null && !royal && !getNavigation().isDone();
+        }
     }
 
     private class FollowOwnerGoal extends Goal {
@@ -226,7 +384,7 @@ public class Mercenary extends PathfinderMob implements RangedAttackMob {
         @Override
         public boolean canUse() {
             Player player = owner();
-            return !staying && getTarget() == null && player != null && distanceToSqr(player) > 36;
+            return follows() && !staying && getTarget() == null && player != null && distanceToSqr(player) > 36;
         }
 
         @Override

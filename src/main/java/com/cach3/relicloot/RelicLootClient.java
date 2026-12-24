@@ -10,6 +10,8 @@ import net.minecraft.network.chat.Component;
 public class RelicLootClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
+        ClientPlayNetworking.registerGlobalReceiver(CitizenPayloads.Open.TYPE,
+                (payload, context) -> context.client().setScreen(new CitizenScreen(payload)));
         EntityRendererRegistry.register(RelicLoot.MERCENARY, MercenaryRenderer::new);
         ClientPlayNetworking.registerGlobalReceiver(CaseOpenPayload.TYPE,
                 (payload, context) -> context.client().setScreen(new CaseScreen(payload.reel())));

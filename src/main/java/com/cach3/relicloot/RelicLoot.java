@@ -9,6 +9,7 @@ import net.fabricmc.fabric.api.biome.v1.BiomeSelectors;
 import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
 import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.Registry;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -54,6 +55,16 @@ public class RelicLoot implements ModInitializer {
     public static final Item BLADE_CONTRACT = contract("blade_contract", false);
     public static final Item ARCHER_CONTRACT = contract("archer_contract", true);
 
+    public static final Block TOWN_HALL = block("town_hall", TownHallBlock::new,
+            BlockBehaviour.Properties.of().strength(4.0F).sound(SoundType.WOOD));
+    public static final Item CLAIM_DEED = item("claim_deed", ClaimDeedItem::new);
+    public static final Item SETTLER_CONTRACT = item("settler_contract", SettlerItem::new);
+
+    private static Item item(String name, Function<Item.Properties, Item> factory) {
+        ResourceKey<Item> key = ResourceKey.create(Registries.ITEM, Weapons.id(name));
+        return Registry.register(BuiltInRegistries.ITEM, key, factory.apply(new Item.Properties().setId(key)));
+    }
+
     private static EntityType<Mercenary> mercenaryType() {
         ResourceKey<EntityType<?>> key = ResourceKey.create(Registries.ENTITY_TYPE, Weapons.id("mercenary"));
         return Registry.register(BuiltInRegistries.ENTITY_TYPE, key,
@@ -85,9 +96,20 @@ public class RelicLoot implements ModInitializer {
             entries.accept(SALVAGE_STATION);
             entries.accept(BLADE_CONTRACT);
             entries.accept(ARCHER_CONTRACT);
+            entries.accept(TOWN_HALL);
+            entries.accept(CLAIM_DEED);
+            entries.accept(SETTLER_CONTRACT);
         });
         FabricDefaultAttributeRegistry.register(MERCENARY, Mercenary.createAttributes());
         Bosses.init();
+        Towns.init();
+        PayloadTypeRegistry.playS2C().register(CitizenPayloads.Open.TYPE, CitizenPayloads.Open.CODEC);
+        PayloadTypeRegistry.playC2S().register(CitizenPayloads.Action.TYPE, CitizenPayloads.Action.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(CitizenPayloads.Action.TYPE, (payload, context) -> {
+            if (context.player().level().getEntity(payload.entityId()) instanceof Mercenary citizen) {
+                citizen.handleAction(context.player(), payload.action());
+            }
+        });
         BiomeModifications.addFeature(BiomeSelectors.foundInOverworld(),
                 GenerationStep.Decoration.TOP_LAYER_MODIFICATION,
                 ResourceKey.create(Registries.PLACED_FEATURE, Weapons.id("relic_chest")));

@@ -1,4 +1,4 @@
-# Relic Loot (v0.3.0) - Minecraft 1.21.10, Fabric (needs Fabric API)
+# Relic Loot (v0.4.0) - Minecraft 1.21.10, Fabric (needs Fabric API)
 
 ## Build
 Push to `fabric-1.21.10`. GitHub Actions builds the jar and attaches it to a new Release.
@@ -20,6 +20,14 @@ Put the jar in your `mods` folder.
 - Blade Contract: paper + 8 emeralds. Archer Contract: paper + bow + 6 emeralds. Use on the ground.
 - Right-click with armor or a weapon to equip. Empty hand: follow/stay. Sneak + empty hand: take gear back.
 - Sneak + paper: dismiss.
+
+## Towns (v0.4)
+- Town Hall (banner, gold block, 5 planks) founds a town and claims its chunk. One per player.
+- Claim Deed (paper + 4 emeralds) claims an adjacent chunk. Holding it shows your border.
+- Settler Contract (paper, bread, 4 emeralds) adds a citizen. Needs one bed per citizen.
+- Right-click a citizen with an empty hand: stats and jobs. Guards and archers can join the royal guard (max 4).
+- Every 5 minutes: each worker pays 1 emerald and produces goods. Right-click the Town Hall to collect.
+- With cheats: `/relicloot payday`.
 
 ## Tuning
 - Rarity: `data/relicloot/worldgen/placed_feature/relic_chest.json` (`chance`)

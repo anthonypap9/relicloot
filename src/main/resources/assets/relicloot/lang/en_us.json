@@ -3,5 +3,8 @@
   "block.relicloot.salvage_station": "Salvage Station",
   "item.relicloot.blade_contract": "Blade Contract",
   "item.relicloot.archer_contract": "Archer Contract",
-  "entity.relicloot.mercenary": "Mercenary"
+  "entity.relicloot.mercenary": "Mercenary",
+  "block.relicloot.town_hall": "Town Hall",
+  "item.relicloot.claim_deed": "Claim Deed",
+  "item.relicloot.settler_contract": "Settler Contract"
 }

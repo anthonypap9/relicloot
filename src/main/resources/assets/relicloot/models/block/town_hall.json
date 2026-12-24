@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "top": "relicloot:block/town_hall_top",
+    "side": "relicloot:block/town_hall_side",
+    "bottom": "relicloot:block/town_hall_bottom"
+  }
+}

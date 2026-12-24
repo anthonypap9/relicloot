@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " B ",
+    "PGP",
+    "PPP"
+  ],
+  "key": {
+    "B": "#minecraft:banners",
+    "G": "minecraft:gold_block",
+    "P": "#minecraft:planks"
+  },
+  "result": {
+    "id": "relicloot:town_hall",
+    "count": 1
+  }
+}
