@@ -134,6 +134,8 @@ public final class Structures {
         };
         List<Design.Placement> out = new ArrayList<>(loaded.blocks().size());
         for (Entry e : loaded.blocks()) {
+            // Empty space in the bottom layer would dig a trench around the building.
+            if (e.pos().getY() == 0 && e.state().isAir()) continue;
             BlockPos offset = e.pos().offset(-loaded.size().getX() / 2, 0, 0).rotate(rotation);
             out.add(new Design.Placement(origin.offset(offset), e.state().rotate(rotation)));
         }

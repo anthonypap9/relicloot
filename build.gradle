@@ -3,7 +3,7 @@ plugins {
 }
 
 group = 'com.cach3'
-version = '0.10.0+fabric-1.21.10'
+version = '0.10.1+fabric-1.21.10'
 
 dependencies {
     minecraft 'com.mojang:minecraft:1.21.10'
