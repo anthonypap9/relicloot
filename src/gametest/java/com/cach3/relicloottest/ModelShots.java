@@ -26,6 +26,7 @@ public class ModelShots implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext context) {
+        context.runOnClient(client -> client.options.menuBackgroundBlurriness().set(0));
         try (TestSingleplayerContext world = context.worldBuilder().create()) {
             var server = world.getServer();
             server.runCommand("time set noon");
