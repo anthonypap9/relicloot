@@ -53,6 +53,30 @@ public class ModelShots implements FabricClientGameTest {
                 town.mines.add(new TownData.Mine(ORIGIN.asLong(), Direction.SOUTH.get2DDataValue(), 0, ""));
                 Towns.data(s).towns.put(player.getUUID().toString(), town);
             });
+            server.runCommand("fill 8 100 2 13 100 7 minecraft:dirt");
+            server.runOnServer(s -> {
+                ServerLevel level = s.overworld();
+                ServerPlayer player = s.getPlayerList().getPlayers().get(0);
+                com.cach3.relicloot.Workplaces.addField(level, player, new BlockPos(8, 100, 2), new BlockPos(13, 100, 7));
+                TownData.Town town = Towns.townOf(s, player.getUUID());
+                town.members.clear();
+                Job[] jobs = {Job.FARMER, Job.MINER};
+                for (int i = 0; i < jobs.length; i++) {
+                    var citizen = com.cach3.relicloot.RelicLoot.MERCENARY.create(level, net.minecraft.world.entity.EntitySpawnReason.MOB_SUMMONED);
+                    BlockPos at = new BlockPos(6 - i, 101, 10);
+                    citizen.snapTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0, 0);
+                    citizen.settle(player, at);
+                    level.addFreshEntity(citizen);
+                    town.members.put(citizen.getUUID().toString(), new TownData.Member(jobs[i].ordinal(), List.of(5, 5, 5, 5), 0));
+                    try {
+                        var m = citizen.getClass().getDeclaredMethod("setJob", net.minecraft.world.entity.player.Player.class, Job.class, List.class);
+                        m.setAccessible(true);
+                        m.invoke(citizen, player, jobs[i], List.of(5, 5, 5, 5));
+                    } catch (ReflectiveOperationException e) {
+                        throw new RuntimeException(e);
+                    }
+                }
+            });
             context.runOnClient(client -> client.options.hideGui = true);
             server.runCommand("gamemode spectator @a");
             server.runCommand("tp @a -9 108 -3 -45 35");
@@ -74,6 +98,21 @@ public class ModelShots implements FabricClientGameTest {
                 System.out.println(out);
             });
             context.takeScreenshot("mine_later");
+            server.runOnServer(s -> {
+                ServerLevel level = s.overworld();
+                int crops = 0;
+                for (BlockPos p : BlockPos.betweenClosed(new BlockPos(8, 101, 2), new BlockPos(13, 101, 7))) {
+                    if (level.getBlockState(p).is(Blocks.WHEAT)) crops++;
+                }
+                StringBuilder out = new StringBuilder("FARM crops " + crops + "/36");
+                for (var e : level.getAllEntities()) {
+                    if (e instanceof com.cach3.relicloot.Mercenary) out.append(" citizen at ").append(e.blockPosition().toShortString());
+                }
+                System.out.println(out);
+            });
+            server.runCommand("tp @a 11 106 -3 0 40");
+            context.waitTicks(40);
+            context.takeScreenshot("farm");
             server.runCommand("tp @a 0 92 13 0 20");
             context.waitTicks(40);
             context.takeScreenshot("mine_bottom");
