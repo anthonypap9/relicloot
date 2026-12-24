@@ -71,7 +71,7 @@ public class MercenaryRenderer
             // Shoulders, a narrow waist, then wider hips.
             CubeListBuilder torso = CubeListBuilder.create()
                     .texOffs(16, 16).addBox(-4, 0, -2, 8, 5, 4)
-                    .texOffs(17, 21).addBox(-3, 5, -2, 6, 3, 4);
+                    .texOffs(16, 21).addBox(-4, 5, -2, 8, 3, 4, new CubeDeformation(-0.4F, 0.0F, -0.2F));
             torso.texOffs(16, 24).addBox(-4, 8, -2, 8, 4, 4, new CubeDeformation(legArmour ? 0.0F : 0.4F));
             PartDefinition body = root.addOrReplaceChild("body", torso, PartPose.ZERO);
             if (!chestArmour) {
