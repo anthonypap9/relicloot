@@ -94,12 +94,25 @@ public final class Towns {
         } else if (data.ownerOfChunk(chunk) != null) {
             say(player, "This chunk is already claimed.");
         } else {
-            data.towns.put(key, new TownData.Town(pos.asLong(), List.of(chunk), java.util.Map.of(), List.of(), List.of()));
+            TownData.Town town = new TownData.Town(pos.asLong(), List.of(chunk), java.util.Map.of(), List.of(), List.of());
+            data.towns.put(key, town);
+            claimAround(data, town);
             data.setDirty();
             say(player, "Town founded. Place beds, then hire settlers.");
             return true;
         }
         return false;
+    }
+
+    /** The 3x3 chunks around the town hall come free, unless someone else owns them. */
+    private static void claimAround(TownData data, TownData.Town town) {
+        ChunkPos centre = new ChunkPos(BlockPos.of(town.hall));
+        for (int x = -1; x <= 1; x++) {
+            for (int z = -1; z <= 1; z++) {
+                long chunk = new ChunkPos(centre.x + x, centre.z + z).toLong();
+                if (data.ownerOfChunk(chunk) == null) town.chunks.add(chunk);
+            }
+        }
     }
 
     public static boolean claim(ServerLevel level, Player player, BlockPos pos) {
@@ -167,6 +180,7 @@ public final class Towns {
     public static void collect(ServerLevel level, Player player) {
         TownData.Town town = townOf(level.getServer(), player.getUUID());
         if (town == null) return;
+        claimAround(data(level.getServer()), town);
         List<String> got = new ArrayList<>();
         for (Job job : Job.values()) {
             int amount = town.storage.get(job.ordinal());

@@ -2,13 +2,12 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "pattern": [
-    " B ",
-    "PGP",
+    " G ",
+    "PPP",
     "PPP"
   ],
   "key": {
-    "B": "#minecraft:banners",
-    "G": "minecraft:gold_block",
+    "G": "minecraft:gold_ingot",
     "P": "#minecraft:planks"
   },
   "result": {
