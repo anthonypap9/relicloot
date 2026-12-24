@@ -119,7 +119,7 @@ public final class Structures {
             if (loaded != null) CACHE.put(id, loaded);
             return loaded;
         } catch (Exception e) {
-            RelicLoot.LOGGER.warn("Couldn't read structure {}", id, e);
+            org.slf4j.LoggerFactory.getLogger("relicloot").warn("Couldn't read structure {}", id, e);
             return null;
         }
     }
