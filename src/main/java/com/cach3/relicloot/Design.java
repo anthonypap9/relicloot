@@ -49,6 +49,7 @@ public enum Design {
     /** Local space: x to the right, y up (0 replaces the ground), z away from the player. */
     private static class Sketch {
         final List<Placement> list = new ArrayList<>();
+        final java.util.Map<BlockPos, BlockState> blocks = new java.util.LinkedHashMap<>();
         final BlockPos origin;
         final Direction forward;
         final Direction right;
@@ -64,9 +65,7 @@ public enum Design {
         }
 
         void set(int x, int y, int z, BlockState state) {
-            BlockPos pos = at(x, y, z);
-            list.removeIf(p -> p.pos().equals(pos));
-            list.add(new Placement(pos, state));
+            blocks.put(at(x, y, z), state);
         }
 
         void box(int x1, int y1, int z1, int x2, int y2, int z2, BlockState state) {
@@ -204,6 +203,7 @@ public enum Design {
                 }
             }
         }
+        s.blocks.forEach((pos, state) -> s.list.add(new Placement(pos, state)));
         // Bottom up, with anything that needs support or would spill placed last.
         s.list.sort(Comparator.comparingInt((Placement p) -> late(p.state()) ? 1 : 0)
                 .thenComparingInt(p -> p.pos().getY()));

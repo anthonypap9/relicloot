@@ -1,4 +1,4 @@
-# Relic Loot (v0.7.1) - Minecraft 1.21.10, Fabric (needs Fabric API)
+# Relic Loot (v0.7.2) - Minecraft 1.21.10, Fabric (needs Fabric API)
 
 ## Build
 Push to `fabric-1.21.10`. GitHub Actions builds the jar and attaches it to a new Release.
