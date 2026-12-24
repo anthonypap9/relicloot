@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "top": "relicloot:block/relic_chest_top",
+    "side": "relicloot:block/relic_chest_side",
+    "bottom": "relicloot:block/relic_chest_bottom"
+  }
+}

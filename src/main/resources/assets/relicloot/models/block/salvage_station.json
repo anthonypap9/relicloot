@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "top": "relicloot:block/salvage_station_top",
+    "side": "relicloot:block/salvage_station_side",
+    "bottom": "relicloot:block/salvage_station_bottom"
+  }
+}

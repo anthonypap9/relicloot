@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " G ",
+    "IXI",
+    "PPP"
+  ],
+  "key": {
+    "G": {
+      "item": "minecraft:grindstone"
+    },
+    "I": {
+      "item": "minecraft:gold_ingot"
+    },
+    "X": {
+      "item": "minecraft:lapis_block"
+    },
+    "P": {
+      "tag": "minecraft:planks"
+    }
+  },
+  "result": {
+    "id": "relicloot:salvage_station",
+    "count": 1
+  }
+}
