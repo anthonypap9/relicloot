@@ -1,9 +1,6 @@
 package com.cach3.relicloot;
 
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
-import java.util.UUID;
 
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.BlockPos;
@@ -23,8 +20,6 @@ import net.minecraft.world.level.block.state.BlockState;
 
 /** Ordering, paying for and gradually placing building work. */
 public final class Construction {
-    private static final Map<UUID, Integer> SELECTED = new HashMap<>();
-    private static final Map<UUID, BlockPos> PATH_START = new HashMap<>();
     private static final int MAX_QUEUE = 5;
     private static final int MAX_PATH = 64;
 
@@ -36,20 +31,38 @@ public final class Construction {
         });
     }
 
-    public static Design selected(Player player) {
-        return Design.byIndex(SELECTED.getOrDefault(player.getUUID(), 0));
+    /** What a plan costs: stone-type blocks and logs, or a flat emerald price. */
+    public record Cost(int stone, int logs, int emeralds, boolean dirt) {}
+
+    public static Cost cost(Design design, List<Design.Placement> plan) {
+        int stone = 0;
+        int wood = 0;
+        for (Design.Placement p : plan) {
+            BlockState state = p.state();
+            if (state.isAir() || state.is(Blocks.WATER) || state.is(Blocks.GRASS_BLOCK)) continue;
+            if (state.is(BlockTags.PLANKS) || state.is(BlockTags.LOGS) || state.is(BlockTags.WOODEN_FENCES)
+                    || state.is(BlockTags.WOODEN_STAIRS) || state.is(BlockTags.WOODEN_DOORS)
+                    || state.is(Blocks.CHEST)) wood++;
+            else stone++;
+        }
+        int emeralds = design.isPath() ? design.emeralds * (plan.size() / 48 + 1) : design.emeralds;
+        return new Cost(stone, (wood + 3) / 4, emeralds, design == Design.DIRT_PATH);
     }
 
-    public static void cycle(Player player) {
-        SELECTED.put(player.getUUID(), SELECTED.getOrDefault(player.getUUID(), 0) + 1);
-        PATH_START.remove(player.getUUID());
-        Design d = selected(player);
-        Towns.say(player, d.label + " - " + d.emeralds + " emeralds" + (d.isPath() ? " per 16 blocks" : "")
-                + " or materials");
+    public static void openScreen(net.minecraft.server.level.ServerPlayer player) {
+        TownData.Town town = Towns.townOf(player.level().getServer(), player.getUUID());
+        if (town == null) {
+            Towns.say(player, "Found a town first.");
+            return;
+        }
+        int builders = (int) town.members.values().stream().filter(m -> m.job == Job.BUILDER.ordinal()).count();
+        net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.send(player, new BuildPayloads.Open(
+                town.storage.get(Job.MINER.ordinal()), town.storage.get(Job.LUMBERJACK.ordinal()),
+                town.storage.get(Job.MERCHANT.ordinal()), builders, town.chunks));
     }
 
-    /** Used on a block: orders the selected design there. */
-    public static void order(ServerLevel level, Player player, BlockPos clicked) {
+    public static void order(Player player, ServerLevel level, BuildPayloads.Order order) {
+        if (!player.getMainHandItem().is(RelicLoot.BUILDER_PLAN)) return;
         TownData.Town town = Towns.townOf(level.getServer(), player.getUUID());
         if (town == null || level.dimension() != net.minecraft.world.level.Level.OVERWORLD) {
             Towns.say(player, "Found a town first.");
@@ -59,29 +72,18 @@ public final class Construction {
             Towns.say(player, "Your builders already have 5 jobs queued.");
             return;
         }
-        Design design = selected(player);
-        BlockPos ground = level.getBlockState(clicked).canBeReplaced() ? clicked.below() : clicked;
-        BlockPos origin = ground;
-        BlockPos end = ground;
-        if (design.isPath()) {
-            BlockPos start = PATH_START.remove(player.getUUID());
-            if (start == null) {
-                PATH_START.put(player.getUUID(), ground);
-                Towns.say(player, "Path start set. Now click where it ends.");
-                return;
-            }
-            if (start.distManhattan(ground) > MAX_PATH) {
-                Towns.say(player, "Too long. Keep paths within 64 blocks.");
-                return;
-            }
-            origin = start;
-            end = ground;
+        Design design = Design.byIndex(order.design());
+        BlockPos origin = order.origin();
+        BlockPos end = order.end();
+        if (player.blockPosition().distManhattan(end) > 96 || origin.distManhattan(end) > MAX_PATH) {
+            Towns.say(player, "Too far away.");
+            return;
         }
-        Direction facing = player.getDirection();
+        Direction facing = Direction.from2DDataValue(order.facing());
         List<Design.Placement> plan = design.plan(level, origin, end, facing);
         for (Design.Placement p : plan) {
             if (!town.chunks.contains(new ChunkPos(p.pos()).toLong())) {
-                Towns.say(player, "That doesn't fit inside your claim. Claim more chunks.");
+                Towns.say(player, "That doesn't fit inside your claim.");
                 return;
             }
             if (!design.isPath() && !clearable(level, p.pos())) {
@@ -89,62 +91,67 @@ public final class Construction {
                 return;
             }
         }
-        if (!pay(player, town, design, plan)) return;
-        town.builds.add(new TownData.Build(design.ordinal(), origin.asLong(), end.asLong(),
-                facing.get2DDataValue(), 0));
-        Towns.data(level.getServer()).setDirty();
-        if (town.members.values().stream().noneMatch(m -> m.job == Job.BUILDER.ordinal())) {
-            Towns.say(player, "Ordered. Give a citizen the builder job to start.");
+        if (design == Design.MINE) {
+            if (origin.getY() - 14 < level.getMinY()) {
+                Towns.say(player, "Too deep already for a mine here.");
+                return;
+            }
+            for (int z = 18; z <= Workplaces.GALLERY_END; z++) {
+                for (int x = -4; x <= 4; x += 8) {
+                    BlockPos p = Workplaces.local(origin, facing, x, -9, z);
+                    if (!town.chunks.contains(new ChunkPos(p).toLong())) {
+                        Towns.say(player, "The mine tunnels would leave your claim. Turn it or move it.");
+                        return;
+                    }
+                }
+            }
         }
+        if (!pay(player, town, design, plan, order.emeralds())) return;
+        town.builds.add(new TownData.Build(design.ordinal(), origin.asLong(), end.asLong(), order.facing(), 0));
+        Towns.data(level.getServer()).setDirty();
     }
 
     /** Only natural terrain may be cleared, so builders never wreck your own builds. */
-    private static boolean clearable(ServerLevel level, BlockPos pos) {
+    static boolean clearable(ServerLevel level, BlockPos pos) {
         BlockState state = level.getBlockState(pos);
         if (level.getBlockEntity(pos) != null) return false;
         return state.isAir() || state.canBeReplaced() || state.is(BlockTags.DIRT) || state.is(BlockTags.SAND)
                 || state.is(BlockTags.BASE_STONE_OVERWORLD) || state.is(BlockTags.LEAVES)
                 || state.is(BlockTags.LOGS) || state.is(BlockTags.SNOW) || state.is(BlockTags.SMALL_FLOWERS)
                 || state.is(Blocks.GRAVEL) || state.is(Blocks.SANDSTONE) || state.is(Blocks.SNOW_BLOCK)
-                || state.is(Blocks.DIRT_PATH) || state.is(Blocks.COBBLESTONE);
+                || state.is(Blocks.DIRT_PATH) || state.is(Blocks.COBBLESTONE)
+                || state.is(BlockTags.COAL_ORES) || state.is(BlockTags.IRON_ORES) || state.is(BlockTags.COPPER_ORES)
+                || state.is(BlockTags.GOLD_ORES) || state.is(BlockTags.REDSTONE_ORES)
+                || state.is(BlockTags.LAPIS_ORES) || state.is(BlockTags.DIAMOND_ORES)
+                || state.is(BlockTags.EMERALD_ORES) || state.is(Blocks.CLAY);
     }
 
-    /** Materials from town storage and your inventory if you have enough, otherwise emeralds. */
-    private static boolean pay(Player player, TownData.Town town, Design design, List<Design.Placement> plan) {
+    private static boolean pay(Player player, TownData.Town town, Design design, List<Design.Placement> plan,
+                               boolean useEmeralds) {
         if (player.hasInfiniteMaterials()) {
             Towns.say(player, design.label + " ordered.");
             return true;
         }
-        int stone = 0;
-        int wood = 0;
-        for (Design.Placement p : plan) {
-            BlockState state = p.state();
-            if (state.isAir() || state.is(Blocks.WATER) || state.is(Blocks.GRASS_BLOCK)) continue;
-            if (state.is(BlockTags.PLANKS) || state.is(BlockTags.LOGS) || state.is(BlockTags.WOODEN_FENCES)
-                    || state.is(BlockTags.WOODEN_STAIRS) || state.is(BlockTags.WOODEN_DOORS)) wood++;
-            else stone++;
+        Cost cost = cost(design, plan);
+        if (useEmeralds) {
+            if (count(player, Items.EMERALD) + town.storage.get(Job.MERCHANT.ordinal()) < cost.emeralds()) {
+                Towns.say(player, "Needs " + cost.emeralds() + " emeralds.");
+                return false;
+            }
+            take(player, town, Items.EMERALD, Job.MERCHANT, cost.emeralds());
+        } else {
+            Item base = cost.dirt() ? Items.DIRT : Items.COBBLESTONE;
+            int haveStone = count(player, base) + (cost.dirt() ? 0 : town.storage.get(Job.MINER.ordinal()));
+            int haveLogs = count(player, Items.OAK_LOG) + town.storage.get(Job.LUMBERJACK.ordinal());
+            if (haveStone < cost.stone() || haveLogs < cost.logs()) {
+                Towns.say(player, "Not enough materials.");
+                return false;
+            }
+            take(player, town, base, cost.dirt() ? null : Job.MINER, cost.stone());
+            take(player, town, Items.OAK_LOG, Job.LUMBERJACK, cost.logs());
         }
-        int logs = (wood + 3) / 4;
-        boolean dirt = design == Design.DIRT_PATH;
-        Item base = dirt ? Items.DIRT : Items.COBBLESTONE;
-        int haveStone = count(player, base) + (dirt ? 0 : town.storage.get(Job.MINER.ordinal()));
-        int haveLogs = count(player, Items.OAK_LOG) + town.storage.get(Job.LUMBERJACK.ordinal());
-        if (haveStone >= stone && haveLogs >= logs) {
-            take(player, town, base, dirt ? null : Job.MINER, stone);
-            take(player, town, Items.OAK_LOG, Job.LUMBERJACK, logs);
-            Towns.say(player, design.label + " ordered for " + stone + (dirt ? " dirt" : " cobblestone")
-                    + (logs > 0 ? " and " + logs + " oak logs." : "."));
-            return true;
-        }
-        int price = design.isPath() ? design.emeralds * (plan.size() / 48 + 1) : design.emeralds;
-        if (count(player, Items.EMERALD) + town.storage.get(Job.MERCHANT.ordinal()) >= price) {
-            take(player, town, Items.EMERALD, Job.MERCHANT, price);
-            Towns.say(player, design.label + " ordered for " + price + " emeralds.");
-            return true;
-        }
-        Towns.say(player, "Needs " + price + " emeralds, or " + stone + (dirt ? " dirt" : " cobblestone")
-                + (logs > 0 ? " and " + logs + " oak logs." : "."));
-        return false;
+        Towns.say(player, design.label + " ordered.");
+        return true;
     }
 
     private static int count(Player player, Item item) {
@@ -215,14 +222,19 @@ public final class Construction {
             if (last != null && !last.isAir()) {
                 level.playSound(null, lastPos, last.getSoundType().getPlaceSound(), SoundSource.BLOCKS, 0.6F, 1.0F);
             }
-            if (build.progress >= plan.size()) town.builds.remove(0);
+            if (build.progress >= plan.size()) {
+                if (Design.byIndex(build.design) == Design.MINE) {
+                    town.mines.add(new TownData.Mine(build.origin, build.facing, 0, ""));
+                }
+                town.builds.remove(0);
+            }
             data.setDirty();
         }
     }
 
     private static void place(ServerLevel level, Design.Placement p) {
         BlockState state = p.state();
-        if (state.is(BlockTags.BEDS) || state.is(BlockTags.DOORS)) {
+        if (state.is(BlockTags.BEDS) || state.is(BlockTags.DOORS) || state.is(Blocks.RAIL)) {
             // Two-part blocks: don't let the first half pop off before the second arrives.
             level.setBlock(p.pos(), state, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
             return;

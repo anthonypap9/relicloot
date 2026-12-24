@@ -6,7 +6,9 @@ import java.util.List;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.RailBlock;
+import net.minecraft.world.level.block.state.properties.RailShape;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Blocks;
@@ -25,7 +27,8 @@ public enum Design {
     FLOWER_BED("Flower bed", 3),
     FOUNTAIN("Fountain", 12),
     HOUSE("House with 2 beds", 24),
-    KEEP("Castle keep", 128);
+    KEEP("Castle keep", 128),
+    MINE("Mine with cart track", 32);
 
     public final String label;
     /** Emerald price. Paths charge this per 16 blocks of length. */
@@ -103,7 +106,7 @@ public enum Design {
         }
     }
 
-    public List<Placement> plan(ServerLevel level, BlockPos origin, BlockPos end, Direction forward) {
+    public List<Placement> plan(Level level, BlockPos origin, BlockPos end, Direction forward) {
         Sketch s = new Sketch(origin, forward);
         BlockState air = Blocks.AIR.defaultBlockState();
         BlockState cobble = Blocks.COBBLESTONE.defaultBlockState();
@@ -168,6 +171,41 @@ public enum Design {
                 s.bed(2, 1, 4);
                 s.set(0, 1, 5, lantern);
             }
+            case MINE -> {
+                BlockState step = Blocks.COBBLESTONE_STAIRS.defaultBlockState()
+                        .setValue(StairBlock.FACING, forward.getOpposite());
+                BlockState flat = Blocks.RAIL.defaultBlockState().setValue(RailBlock.SHAPE,
+                        forward.getAxis() == Direction.Axis.Z ? RailShape.NORTH_SOUTH : RailShape.EAST_WEST);
+                BlockState slope = Blocks.RAIL.defaultBlockState().setValue(RailBlock.SHAPE,
+                        switch (forward.getOpposite()) {
+                            case NORTH -> RailShape.ASCENDING_NORTH;
+                            case SOUTH -> RailShape.ASCENDING_SOUTH;
+                            case EAST -> RailShape.ASCENDING_EAST;
+                            default -> RailShape.ASCENDING_WEST;
+                        });
+                // Surface platform with the storage chests.
+                s.box(-3, 1, 0, 3, 3, 4, air);
+                s.box(-3, 0, 0, 3, 0, 4, cobble);
+                for (int x = -3; x <= -2; x++) {
+                    for (int z = 1; z <= 3; z++) s.set(x, 1, z, Blocks.CHEST.defaultBlockState());
+                }
+                s.box(3, 1, 0, 3, 2, 0, fence);
+                s.set(3, 3, 0, lantern);
+                s.box(1, 1, 2, 1, 1, 4, flat);
+                // Ten steps down, with the track beside them.
+                for (int i = 0; i < 10; i++) {
+                    int z = 5 + i;
+                    s.box(-1, 1 - i, z, 1, 3 - i, z, air);
+                    s.box(-1, -i - 1, z, 1, -i - 1, z, cobble);
+                    s.box(-1, -i, z, 0, -i, z, step);
+                    s.set(1, -i, z, slope);
+                }
+                s.box(-2, -9, 15, 2, -6, 17, air);
+                s.box(-2, -10, 15, 2, -10, 17, cobble);
+                s.box(1, -9, 15, 1, -9, 17, flat);
+                s.set(-2, -9, 15, lantern);
+                s.set(-2, -9, 17, lantern);
+            }
             case KEEP -> {
                 s.box(-7, 1, 0, 7, 10, 14, air);
                 s.box(-7, 0, 0, 7, 0, 14, brick);
@@ -212,10 +250,10 @@ public enum Design {
 
     private static boolean late(BlockState state) {
         return state.is(Blocks.WATER) || state.is(Blocks.LANTERN) || state.is(Blocks.RED_CARPET)
-                || state.is(BlockTags.BEDS) || state.is(BlockTags.DOORS) || state.is(BlockTags.SMALL_FLOWERS);
+                || state.is(BlockTags.BEDS) || state.is(BlockTags.DOORS) || state.is(BlockTags.SMALL_FLOWERS) || state.is(Blocks.RAIL);
     }
 
-    private void path(ServerLevel level, Sketch s, BlockPos from, BlockPos to) {
+    private void path(Level level, Sketch s, BlockPos from, BlockPos to) {
         int dx = to.getX() - from.getX();
         int dz = to.getZ() - from.getZ();
         int steps = Math.max(1, Math.max(Math.abs(dx), Math.abs(dz)));
@@ -238,7 +276,7 @@ public enum Design {
         }
     }
 
-    private static BlockPos ground(ServerLevel level, int x, int top, int z) {
+    private static BlockPos ground(Level level, int x, int top, int z) {
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         for (int y = top; y > top - 16; y--) {
             BlockState state = level.getBlockState(pos.set(x, y, z));

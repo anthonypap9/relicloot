@@ -94,7 +94,7 @@ public final class Towns {
         } else if (data.ownerOfChunk(chunk) != null) {
             say(player, "This chunk is already claimed.");
         } else {
-            TownData.Town town = new TownData.Town(pos.asLong(), List.of(chunk), java.util.Map.of(), List.of(), List.of());
+            TownData.Town town = new TownData.Town(pos.asLong(), List.of(chunk), java.util.Map.of(), List.of(), List.of(), List.of(), List.of());
             data.towns.put(key, town);
             claimAround(data, town);
             data.setDirty();
@@ -162,7 +162,10 @@ public final class Towns {
                 if (job == Job.NONE) continue;
                 // Everyone with a job pays 1 emerald of tax.
                 store(town, Job.MERCHANT, 1);
-                if (job.produces != net.minecraft.world.item.Items.AIR) {
+                // Farmers with fields and miners with mines deliver real items instead.
+                boolean worksOnSite = (job == Job.FARMER && !town.fields.isEmpty())
+                        || (job == Job.MINER && !town.mines.isEmpty());
+                if (job.produces != net.minecraft.world.item.Items.AIR && !worksOnSite) {
                     store(town, job, 1 + member.stats.get(job.stat) / (job == Job.MERCHANT ? 4 : 2));
                 }
                 if (++member.work % 6 == 0) {
@@ -202,6 +205,11 @@ public final class Towns {
     /** Holding a Claim Deed outlines your land. */
     private static void showBorders(MinecraftServer server) {
         for (ServerPlayer player : server.overworld().players()) {
+            if (player.getMainHandItem().is(RelicLoot.FIELD_MARKER)) {
+                TownData.Town own = townOf(server, player.getUUID());
+                if (own != null) Workplaces.showFields(player, own);
+                continue;
+            }
             if (!player.getMainHandItem().is(RelicLoot.CLAIM_DEED)) continue;
             TownData.Town town = townOf(server, player.getUUID());
             if (town == null) continue;
