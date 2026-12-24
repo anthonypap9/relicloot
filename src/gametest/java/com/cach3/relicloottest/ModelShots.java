@@ -3,136 +3,170 @@ package com.cach3.relicloottest;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.cach3.relicloot.BuildPayloads;
 import com.cach3.relicloot.Construction;
 import com.cach3.relicloot.Design;
 import com.cach3.relicloot.Job;
+import com.cach3.relicloot.Mercenary;
+import com.cach3.relicloot.RelicLoot;
+import com.cach3.relicloot.Structures;
 import com.cach3.relicloot.TownData;
 import com.cach3.relicloot.Towns;
+import com.cach3.relicloot.Workplaces;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtIo;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.Container;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 
-/** Builds a mine on a stone platform, lets it run, and photographs it and the builder screen. */
+/** Citizens on stepped ground, a builder making a mine and a village house, and the structure browser. */
 public class ModelShots implements FabricClientGameTest {
-    private static final BlockPos ORIGIN = new BlockPos(0, 100, 0);
+    private static Mercenary spawn(ServerLevel level, ServerPlayer player, TownData.Town town, Job job, BlockPos at) {
+        Mercenary citizen = RelicLoot.MERCENARY.create(level, EntitySpawnReason.MOB_SUMMONED);
+        citizen.snapTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0, 0);
+        citizen.settle(player, at);
+        level.addFreshEntity(citizen);
+        town.members.put(citizen.getUUID().toString(), new TownData.Member(job.ordinal(), List.of(8, 8, 8, 8), 0));
+        citizen.handleAction(player, job.ordinal());
+        return citizen;
+    }
+
+    private static void files() {
+        try {
+            // A tiny .schem: 3x3x3 cube of bricks.
+            CompoundTag schem = new CompoundTag();
+            schem.putShort("Width", (short) 3);
+            schem.putShort("Height", (short) 3);
+            schem.putShort("Length", (short) 3);
+            CompoundTag palette = new CompoundTag();
+            palette.putInt("minecraft:bricks", 0);
+            schem.put("Palette", palette);
+            schem.putByteArray("BlockData", new byte[27]);
+            NbtIo.writeCompressed(schem, Structures.folder().resolve("brick_cube.schem"));
+            // A tiny .litematic: 2x2x2 of glass with a negative size.
+            CompoundTag region = new CompoundTag();
+            CompoundTag pos = new CompoundTag();
+            pos.putInt("x", 0);
+            pos.putInt("y", 0);
+            pos.putInt("z", 0);
+            CompoundTag size = new CompoundTag();
+            size.putInt("x", -2);
+            size.putInt("y", 2);
+            size.putInt("z", 2);
+            ListTag states = new ListTag();
+            for (String name : new String[]{"minecraft:air", "minecraft:glass"}) {
+                CompoundTag s = new CompoundTag();
+                s.putString("Name", name);
+                states.add(s);
+            }
+            region.put("Position", pos);
+            region.put("Size", size);
+            region.put("BlockStatePalette", states);
+            region.putLongArray("BlockStates", new long[]{0x5555L});
+            CompoundTag regions = new CompoundTag();
+            regions.put("main", region);
+            CompoundTag root = new CompoundTag();
+            root.put("Regions", regions);
+            NbtIo.writeCompressed(root, Structures.folder().resolve("glass_box.litematic"));
+        } catch (java.io.IOException e) {
+            throw new RuntimeException(e);
+        }
+    }
 
     @Override
     public void runTest(ClientGameTestContext context) {
+        files();
         context.runOnClient(client -> client.options.menuBackgroundBlurriness().set(0));
         try (TestSingleplayerContext world = context.worldBuilder().create()) {
             var server = world.getServer();
             server.runCommand("time set noon");
+            server.runCommand("gamemode creative @a");
             server.runCommand("tp @a 0 110 0");
             context.waitTicks(40);
-            server.runCommand("fill -20 80 -12 20 90 46 minecraft:stone");
-            server.runCommand("fill -20 91 -12 20 100 46 minecraft:stone");
-            server.runCommand("effect give @a minecraft:night_vision 9999 0 true");
+            server.runCommand("fill -30 90 -14 30 94 46 minecraft:stone");
+            server.runCommand("fill -30 95 -14 30 100 46 minecraft:stone");
+            // A field in three steps.
+            server.runCommand("fill 10 100 2 11 100 7 minecraft:grass_block");
+            server.runCommand("fill 12 101 2 13 101 7 minecraft:grass_block");
+            server.runCommand("fill 14 102 2 15 102 7 minecraft:dirt");
             server.runOnServer(s -> {
                 ServerLevel level = s.overworld();
-                for (Design.Placement p : Design.MINE.plan(level, ORIGIN, ORIGIN, Direction.SOUTH)) {
-                    level.setBlock(p.pos(), p.state(),
-                            p.state().is(Blocks.RAIL) ? Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE : Block.UPDATE_ALL);
-                }
                 ServerPlayer player = s.getPlayerList().getPlayers().get(0);
                 List<Long> chunks = new ArrayList<>();
                 for (int x = -2; x <= 2; x++) {
                     for (int z = -1; z <= 3; z++) chunks.add(new ChunkPos(x, z).toLong());
                 }
-                TownData.Town town = new TownData.Town(ORIGIN.asLong(), chunks, java.util.Map.of(), List.of(),
-                        List.of(), List.of(), List.of());
-                for (int i = 0; i < 3; i++) {
-                    town.members.put("test" + i, new TownData.Member(Job.MINER.ordinal(), List.of(5, 5, 5, 5), 0));
-                }
-                town.mines.add(new TownData.Mine(ORIGIN.asLong(), Direction.SOUTH.get2DDataValue(), 0, ""));
+                TownData.Town town = new TownData.Town(new BlockPos(0, 100, 0).asLong(), chunks, java.util.Map.of(),
+                        List.of(), List.of(), List.of(), List.of());
                 Towns.data(s).towns.put(player.getUUID().toString(), town);
+                Workplaces.addField(level, player, new BlockPos(10, 100, 2), new BlockPos(15, 100, 7));
+                spawn(level, player, town, Job.FARMER, new BlockPos(8, 101, 4));
+                spawn(level, player, town, Job.FARMER, new BlockPos(8, 101, 5));
+                Mercenary miner = spawn(level, player, town, Job.MINER, new BlockPos(2, 101, -3));
+                spawn(level, player, town, Job.BUILDER, new BlockPos(-6, 101, -3));
+                spawn(level, player, town, Job.BUILDER, new BlockPos(-7, 101, -3));
+                player.getInventory().setSelectedSlot(0);
+                player.setItemInHand(InteractionHand.MAIN_HAND, net.minecraft.world.item.ItemStack.EMPTY);
+                miner.mobInteract(player, InteractionHand.MAIN_HAND);
             });
-            server.runCommand("fill 8 100 2 13 100 7 minecraft:dirt");
-            server.runOnServer(s -> {
-                ServerLevel level = s.overworld();
-                ServerPlayer player = s.getPlayerList().getPlayers().get(0);
-                com.cach3.relicloot.Workplaces.addField(level, player, new BlockPos(8, 100, 2), new BlockPos(13, 100, 7));
-                TownData.Town town = Towns.townOf(s, player.getUUID());
-                town.members.clear();
-                Job[] jobs = {Job.FARMER, Job.MINER, Job.FARMER};
-                for (int i = 0; i < jobs.length; i++) {
-                    var citizen = com.cach3.relicloot.RelicLoot.MERCENARY.create(level, net.minecraft.world.entity.EntitySpawnReason.MOB_SUMMONED);
-                    BlockPos at = new BlockPos(6 - i, 101, 10);
-                    citizen.snapTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0, 0);
-                    citizen.settle(player, at);
-                    level.addFreshEntity(citizen);
-                    town.members.put(citizen.getUUID().toString(), new TownData.Member(jobs[i].ordinal(), List.of(5, 5, 5, 5), 0));
-                    try {
-                        var m = citizen.getClass().getDeclaredMethod("setJob", net.minecraft.world.entity.player.Player.class, Job.class, List.class);
-                        m.setAccessible(true);
-                        m.invoke(citizen, player, jobs[i], List.of(5, 5, 5, 5));
-                    } catch (ReflectiveOperationException e) {
-                        throw new RuntimeException(e);
-                    }
-                }
-            });
-            context.runOnClient(client -> client.options.hideGui = true);
-            server.runCommand("gamemode spectator @a");
-            server.runCommand("tp @a -9 108 -3 -45 35");
-            context.waitTicks(300);
-            context.takeScreenshot("mine_top");
-            context.waitTicks(1500);
-            server.runOnServer(s -> {
-                TownData.Town town = Towns.data(s).towns.values().iterator().next();
-                StringBuilder out = new StringBuilder("MINE progress " + town.mines.get(0).progress + " chests:");
-                for (int x = -3; x <= -2; x++) {
-                    for (int z = 1; z <= 3; z++) {
-                        if (s.overworld().getBlockEntity(ORIGIN.offset(-x, 1, z)) instanceof Container c) {
-                            for (int i = 0; i < c.getContainerSize(); i++) {
-                                if (!c.getItem(i).isEmpty()) out.append(' ').append(c.getItem(i));
-                            }
-                        }
-                    }
-                }
-                System.out.println(out);
-            });
-            context.takeScreenshot("mine_later");
-            server.runOnServer(s -> {
-                ServerLevel level = s.overworld();
-                int crops = 0;
-                for (BlockPos p : BlockPos.betweenClosed(new BlockPos(8, 101, 2), new BlockPos(13, 101, 7))) {
-                    if (level.getBlockState(p).is(Blocks.WHEAT)) crops++;
-                }
-                StringBuilder out = new StringBuilder("FARM crops " + crops + "/36");
-                for (var e : level.getAllEntities()) {
-                    if (e instanceof com.cach3.relicloot.Mercenary) out.append(" citizen at ").append(e.blockPosition().toShortString());
-                }
-                System.out.println(out);
-            });
-            server.runCommand("tp @a 11 106 -3 0 40");
-            context.waitTicks(40);
-            context.takeScreenshot("farm");
-            server.runCommand("tp @a 0 92 13 0 20");
-            context.waitTicks(40);
-            context.takeScreenshot("mine_bottom");
+            context.waitTicks(10);
+            context.takeScreenshot("miner_status");
+            context.setScreen(() -> null);
 
-            server.runCommand("gamemode creative @a");
-            server.runCommand("tp @a 0 101 -5 0 20");
             server.runCommand("item replace entity @a weapon.mainhand with relicloot:builder_plan");
+            server.runCommand("tp @a 0 104 -6 0 30");
             context.waitTicks(20);
-            context.runOnClient(client -> client.options.hideGui = false);
             server.runOnServer(s -> Construction.openScreen(s.getPlayerList().getPlayers().get(0)));
             context.waitTicks(20);
-            context.takeScreenshot("builder_house");
-            context.clickScreenButton("Castle keep");
-            context.waitTicks(10);
-            context.takeScreenshot("builder_keep");
-            context.clickScreenButton("Pay with emeralds");
-            server.runCommand("tp @a 0 104 -8 0 25");
-            context.waitTicks(30);
-            context.takeScreenshot("ghost");
+            context.clickScreenButton("Premade structures...");
+            context.waitTicks(40);
+            context.takeScreenshot("browser");
+            context.clickScreenButton("Glass box  (your file)");
+            context.waitTicks(20);
+            context.takeScreenshot("litematic");
+            context.clickScreenButton("Premade structures...");
+            context.waitTicks(20);
+            context.clickScreenButton("Brick cube  (your file)");
+            context.waitTicks(20);
+            context.takeScreenshot("schem");
+            context.setScreen(() -> null);
+
+            String house = "minecraft:village/plains/houses/plains_small_house_1";
+            context.runOnClient(client -> {
+                // South-facing: mine at the origin, house off to the side.
+                ClientPlayNetworking.send(new BuildPayloads.Order(Design.MINE.ordinal(),
+                        new BlockPos(0, 100, 0), new BlockPos(0, 100, 0), 0, false, ""));
+                ClientPlayNetworking.send(new BuildPayloads.Order(Design.STRUCTURE.ordinal(),
+                        new BlockPos(-14, 100, 2), new BlockPos(-14, 100, 2), 0, false, house));
+            });
+            server.runCommand("gamemode spectator @a");
+            server.runCommand("tp @a -2 116 -12 0 45");
+            context.waitTicks(2400);
+            server.runOnServer(s -> {
+                ServerLevel level = s.overworld();
+                TownData.Town town = Towns.data(s).towns.values().iterator().next();
+                int crops = 0;
+                for (BlockPos p : BlockPos.betweenClosed(new BlockPos(10, 101, 2), new BlockPos(15, 103, 7))) {
+                    if (level.getBlockState(p).is(Blocks.WHEAT)) crops++;
+                }
+                int house1 = 0;
+                for (BlockPos p : BlockPos.betweenClosed(new BlockPos(-20, 101, 2), new BlockPos(-8, 110, 14))) {
+                    if (!level.getBlockState(p).isAir()) house1++;
+                }
+                System.out.println("RESULT crops " + crops + "/36 mines " + town.mines.size() + " queued "
+                        + town.builds.size() + " houseBlocks " + house1
+                        + " list " + Structures.list(s).size());
+            });
+            context.takeScreenshot("town");
         }
     }
 }
