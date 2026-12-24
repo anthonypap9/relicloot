@@ -28,10 +28,27 @@ public class BuildScreen extends Screen {
     private Button materials;
     private Button emeralds;
 
+    static BuildPayloads.Open lastTown;
+    private Structures.Loaded structure;
+    private String structureId = "";
+    private String structureName = "";
+
     public BuildScreen(BuildPayloads.Open town) {
         super(Component.literal("Builder's Plan"));
         this.town = town;
-        select(BuildPlacer.lastDesign);
+        lastTown = town;
+        select(BuildPlacer.lastDesign == Design.STRUCTURE ? Design.HOUSE : BuildPlacer.lastDesign);
+    }
+
+    /** Shows a premade structure picked in the browser. */
+    public BuildScreen(BuildPayloads.Open town, Structures.Loaded loaded, String id) {
+        super(Component.literal("Builder's Plan"));
+        this.town = town;
+        design = Design.STRUCTURE;
+        structure = loaded;
+        structureId = id;
+        structureName = Structures.pretty(id);
+        plan = Structures.arrange(loaded, BlockPos.ZERO, Direction.SOUTH);
     }
 
     private void select(Design next) {
@@ -65,11 +82,15 @@ public class BuildScreen extends Screen {
     @Override
     protected void init() {
         for (Design d : Design.values()) {
+            if (d == Design.STRUCTURE) continue;
             addRenderableWidget(Button.builder(Component.literal(d.label), b -> {
                 select(d);
                 rebuildWidgets();
-            }).bounds(left(), top() + 14 + d.ordinal() * 21, 120, 19).build()).active = d != design;
+            }).bounds(left(), top() + 14 + d.ordinal() * 19, 120, 18).build()).active = d != design;
         }
+        addRenderableWidget(Button.builder(Component.literal("Premade structures..."),
+                        b -> minecraft.setScreen(new StructureScreen()))
+                .bounds(left(), top() + 14 + 9 * 19, 120, 18).build());
         materials = addRenderableWidget(Button.builder(Component.literal("Pay with materials"), b -> start(false))
                 .bounds(left() + 135, top() + 190, 128, 20).build());
         emeralds = addRenderableWidget(Button.builder(Component.literal("Pay with emeralds"), b -> start(true))
@@ -77,7 +98,11 @@ public class BuildScreen extends Screen {
     }
 
     private void start(boolean withEmeralds) {
-        BuildPlacer.start(design, withEmeralds, town.chunks());
+        if (design == Design.STRUCTURE) {
+            BuildPlacer.startStructure(structure, structureId, withEmeralds, town.chunks());
+        } else {
+            BuildPlacer.start(design, withEmeralds, town.chunks());
+        }
         onClose();
     }
 
@@ -109,14 +134,14 @@ public class BuildScreen extends Screen {
         drawPreview(graphics, x, y + 14, 263, 126);
 
         String per = design.isPath() ? " (per 16 blocks)" : "";
-        graphics.drawString(font, design.label + per, x, y + 146, 0xFFFFFFFF);
+        graphics.drawString(font, (design == Design.STRUCTURE ? structureName : design.label + per), x, y + 146, 0xFFFFFFFF);
         graphics.drawString(font, (cost.dirt() ? "Dirt " : "Cobblestone ") + haveStone + " / " + cost.stone()
                 + (cost.logs() > 0 ? "    Oak logs " + haveLogs + " / " + cost.logs() : ""), x, y + 160,
                 haveStone >= cost.stone() && haveLogs >= cost.logs() ? 0xFF7CFC7C : 0xFFFF7C7C);
         graphics.drawString(font, "Emeralds " + haveEmeralds + " / " + cost.emeralds(), x, y + 173,
                 haveEmeralds >= cost.emeralds() ? 0xFF7CFC7C : 0xFFFF7C7C);
         if (town.builders() == 0) {
-            graphics.drawString(font, "No builders yet: give a citizen the job.", left(), y + 216, 0xFFFFB84C);
+            graphics.drawString(font, "No builders yet: give a citizen the job.", x, y + 216, 0xFFFFB84C);
         }
     }
 
@@ -130,6 +155,10 @@ public class BuildScreen extends Screen {
             if (s.getBlock() instanceof BedBlock && s.getValue(BedBlock.PART) == BedPart.HEAD) continue;
             visible.add(p);
         }
+        java.util.Set<BlockPos> filled = new java.util.HashSet<>();
+        for (Design.Placement p : visible) filled.add(p.pos());
+        visible.removeIf(p -> filled.contains(p.pos().above()) && filled.contains(p.pos().offset(-1, 0, 0))
+                && filled.contains(p.pos().offset(0, 0, -1)));
         // The plan faces south; flip it so the front is nearest the viewer.
         visible.sort(Comparator.comparingInt(p -> -p.pos().getX() - p.pos().getZ() + p.pos().getY()));
         int minX = Integer.MAX_VALUE, maxX = Integer.MIN_VALUE, minY = Integer.MAX_VALUE, maxY = Integer.MIN_VALUE;

@@ -112,10 +112,35 @@ public final class Workplaces {
         BlockPos max = BlockPos.of(field.max);
         if (!level.isLoaded(min) || !level.isLoaded(max)) return null;
         BlockPos best = null;
-        for (BlockPos p : BlockPos.betweenClosed(min, max)) {
-            if (needsWork(level, p) && (best == null || p.distSqr(from) < best.distSqr(from))) best = p.immutable();
+        List<BlockPos> young = new java.util.ArrayList<>();
+        for (int x = min.getX(); x <= max.getX(); x++) {
+            for (int z = min.getZ(); z <= max.getZ(); z++) {
+                BlockPos p = soil(level, x, min.getY(), z);
+                if (p == null) continue;
+                if (needsWork(level, p)) {
+                    if (best == null || p.distSqr(from) < best.distSqr(from)) best = p;
+                } else if (level.getBlockState(p.above()).getBlock() instanceof CropBlock) {
+                    young.add(p);
+                }
+            }
         }
+        // Nothing to till, plant or harvest: look after what is growing.
+        if (best == null && !young.isEmpty()) best = young.get(level.getRandom().nextInt(young.size()));
         return best;
+    }
+
+    /** The farmable block in a column, a few blocks above or below the marked height. */
+    private static BlockPos soil(ServerLevel level, int x, int y, int z) {
+        for (int dy = 4; dy >= -4; dy--) {
+            BlockPos p = new BlockPos(x, y + dy, z);
+            BlockState state = level.getBlockState(p);
+            BlockState above = level.getBlockState(p.above());
+            if ((state.is(Blocks.FARMLAND) || state.is(Blocks.DIRT) || state.is(Blocks.GRASS_BLOCK))
+                    && (above.getBlock() instanceof CropBlock || above.canBeReplaced())) {
+                return p;
+            }
+        }
+        return null;
     }
 
     private static boolean needsWork(ServerLevel level, BlockPos ground) {
@@ -128,8 +153,13 @@ public final class Workplaces {
 
     /** Till, plant or harvest one spot. */
     public static void farm(ServerLevel level, TownData.Town town, int worker, BlockPos ground) {
-        if (!needsWork(level, ground)) return;
         BlockState above = level.getBlockState(ground.above());
+        if (above.getBlock() instanceof CropBlock young && !young.isMaxAge(above)) {
+            level.setBlock(ground.above(), young.getStateForAge(young.getAge(above) + 1), 3);
+            level.playSound(null, ground, net.minecraft.sounds.SoundEvents.BONE_MEAL_USE, SoundSource.BLOCKS, 0.4F, 1.0F);
+            return;
+        }
+        if (!needsWork(level, ground)) return;
         BlockState wet = Blocks.FARMLAND.defaultBlockState().setValue(FarmBlock.MOISTURE, 7);
         if (above.getBlock() instanceof CropBlock crop) {
             BlockPos barrel = barrelFor(BlockPos.of(town.fields.get(worker % town.fields.size()).min));

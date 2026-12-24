@@ -65,6 +65,7 @@ public class Mercenary extends PathfinderMob implements RangedAttackMob {
     public static AttributeSupplier.Builder createAttributes() {
         return PathfinderMob.createMobAttributes()
                 .add(Attributes.MAX_HEALTH, 30)
+                .add(Attributes.FOLLOW_RANGE, 48)
                 .add(Attributes.ATTACK_DAMAGE, 2)
                 .add(Attributes.ATTACK_SPEED, 4)
                 .add(Attributes.MOVEMENT_SPEED, 0.32)
@@ -175,7 +176,24 @@ public class Mercenary extends PathfinderMob implements RangedAttackMob {
         }
         int[] stats = member.stats.stream().mapToInt(Integer::intValue).toArray();
         ServerPlayNetworking.send(serverPlayer,
-                new CitizenPayloads.Open(getId(), getName().getString(), member.job, stats, royal));
+                new CitizenPayloads.Open(getId(), getName().getString(), member.job, stats, royal, status(town)));
+    }
+
+    /** What this citizen is doing, or what they are missing. */
+    private String status(TownData.Town town) {
+        ServerLevel level = (ServerLevel) level();
+        return switch (job) {
+            case FARMER -> town.fields.isEmpty() ? "No field yet: click two corners with the Field Marker."
+                    : Workplaces.farmTarget(level, town, workerIndex(town), blockPosition()) == null
+                    ? "No dirt or grass to farm in my field." : "Working the field.";
+            case MINER -> !town.mines.isEmpty() ? "Working the mine."
+                    : town.builds.stream().anyMatch(b -> b.design == Design.MINE.ordinal())
+                    ? "Waiting for the builders to finish the mine."
+                    : "No mine yet: order one in the Builder's Plan.";
+            case BUILDER -> town.builds.isEmpty() ? "Nothing ordered in the Builder's Plan." : "Building.";
+            case NONE -> "Give me a job.";
+            default -> "";
+        };
     }
 
     private void leaveTown() {

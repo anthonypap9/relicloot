@@ -28,7 +28,8 @@ public enum Design {
     FOUNTAIN("Fountain", 12),
     HOUSE("House with 2 beds", 24),
     KEEP("Castle keep", 128),
-    MINE("Mine with cart track", 32);
+    MINE("Mine with cart track", 32),
+    STRUCTURE("Premade structure", 0);
 
     public final String label;
     /** Emerald price. Paths charge this per 16 blocks of length. */

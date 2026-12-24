@@ -43,7 +43,7 @@ public final class BuildPayloads {
     }
 
     /** Client to server: build here and take payment. */
-    public record Order(int design, BlockPos origin, BlockPos end, int facing, boolean emeralds)
+    public record Order(int design, BlockPos origin, BlockPos end, int facing, boolean emeralds, String structure)
             implements CustomPacketPayload {
         public static final CustomPacketPayload.Type<Order> TYPE =
                 new CustomPacketPayload.Type<>(Weapons.id("build_order"));
@@ -54,9 +54,10 @@ public final class BuildPayloads {
                     buf.writeBlockPos(p.end);
                     buf.writeVarInt(p.facing);
                     buf.writeBoolean(p.emeralds);
+                    buf.writeUtf(p.structure);
                 },
                 buf -> new Order(buf.readVarInt(), buf.readBlockPos(), buf.readBlockPos(), buf.readVarInt(),
-                        buf.readBoolean()));
+                        buf.readBoolean(), buf.readUtf()));
 
         @Override
         public CustomPacketPayload.Type<? extends CustomPacketPayload> type() {
