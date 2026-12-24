@@ -2,7 +2,7 @@ name: Build mod
 
 on:
   push:
-    branches: [main]
+    branches: [main, fabric-1.21.10]
   workflow_dispatch:
 
 permissions:

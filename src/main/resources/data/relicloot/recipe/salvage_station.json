@@ -7,18 +7,10 @@
     "PPP"
   ],
   "key": {
-    "G": {
-      "item": "minecraft:grindstone"
-    },
-    "I": {
-      "item": "minecraft:gold_ingot"
-    },
-    "X": {
-      "item": "minecraft:lapis_block"
-    },
-    "P": {
-      "tag": "minecraft:planks"
-    }
+    "G": "minecraft:grindstone",
+    "I": "minecraft:gold_ingot",
+    "X": "minecraft:lapis_block",
+    "P": "#minecraft:planks"
   },
   "result": {
     "id": "relicloot:salvage_station",

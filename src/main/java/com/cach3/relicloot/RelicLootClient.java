@@ -1,0 +1,18 @@
+package com.cach3.relicloot;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+
+public class RelicLootClient implements ClientModInitializer {
+    @Override
+    public void onInitializeClient() {
+        ItemTooltipCallback.EVENT.register((stack, context, flag, lines) -> {
+            WeaponModifier mod = WeaponModifier.byId(stack.get(RelicLoot.MODIFIER));
+            if (mod == null || lines.isEmpty()) return;
+            lines.set(0, Component.literal(mod.label + " ").withStyle(mod.color).append(lines.get(0)));
+            lines.add(1, Component.literal(mod.summary()).withStyle(ChatFormatting.GRAY));
+        });
+    }
+}

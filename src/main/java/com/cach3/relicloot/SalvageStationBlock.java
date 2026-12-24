@@ -63,7 +63,7 @@ public class SalvageStationBlock extends Block {
         // Curses stay on the weapon.
         EnchantmentHelper.updateEnchantments(held,
                 enchantments -> enchantments.removeIf(enchantment -> !enchantment.is(EnchantmentTags.CURSE)));
-        held.remove(RelicLoot.MODIFIER.get());
+        ModifierStats.remove(held);
         ExperienceOrb.award(server, Vec3.atCenterOf(pos.above()), xp);
         server.playSound(null, pos, SoundEvents.GRINDSTONE_USE, SoundSource.BLOCKS, 1.0F, 1.0F);
         return InteractionResult.CONSUME;
@@ -77,7 +77,7 @@ public class SalvageStationBlock extends Block {
                 enchantXp += enchantment.value().getMinCost(entry.getIntValue());
             }
         }
-        WeaponModifier mod = WeaponModifier.byId(stack.get(RelicLoot.MODIFIER.get()));
+        WeaponModifier mod = WeaponModifier.byId(stack.get(RelicLoot.MODIFIER));
         return (int) Math.ceil(enchantXp * ENCHANT_XP_MULTIPLIER) + (mod == null ? 0 : mod.salvageXp);
     }
 }

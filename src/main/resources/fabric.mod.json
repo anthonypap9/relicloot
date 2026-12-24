@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "relicloot",
+  "version": "0.1.0",
+  "name": "Relic Loot",
+  "description": "Rare relic chests, weapon modifiers and XP salvaging.",
+  "authors": [
+    "Cach3"
+  ],
+  "license": "All Rights Reserved",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "com.cach3.relicloot.RelicLoot"
+    ],
+    "client": [
+      "com.cach3.relicloot.RelicLootClient"
+    ]
+  },
+  "mixins": [
+    "relicloot.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.17.0",
+    "minecraft": "1.21.10",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}

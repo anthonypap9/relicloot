@@ -1,7 +1,7 @@
-# Relic Loot (v0.1.0) - Minecraft 1.21.1, NeoForge
+# Relic Loot (v0.1.0) - Minecraft 1.21.10, Fabric (needs Fabric API)
 
 ## Build
-Push to `main`. GitHub Actions builds the jar and attaches it to a new Release.
+Push to `fabric-1.21.10`. GitHub Actions builds the jar and attaches it to a new Release.
 Put the jar in your `mods` folder.
 
 ## In game

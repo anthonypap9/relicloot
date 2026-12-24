@@ -15,7 +15,6 @@ import net.minecraft.world.item.CrossbowItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.MaceItem;
-import net.minecraft.world.item.SwordItem;
 import net.minecraft.world.item.TridentItem;
 
 /** Finds every weapon in the game, including ones added by other mods. */
@@ -38,7 +37,7 @@ public final class Weapons {
     public static boolean isWeapon(ItemStack stack) {
         if (stack.isEmpty() || stack.is(BLOCK)) return false;
         Item item = stack.getItem();
-        return item instanceof SwordItem || item instanceof AxeItem || item instanceof BowItem
+        return item instanceof AxeItem || item instanceof BowItem
                 || item instanceof CrossbowItem || item instanceof TridentItem || item instanceof MaceItem
                 || stack.is(ItemTags.SWORDS) || stack.is(ItemTags.AXES)
                 || stack.is(COMMON_MELEE) || stack.is(COMMON_RANGED) || stack.is(ALLOW);

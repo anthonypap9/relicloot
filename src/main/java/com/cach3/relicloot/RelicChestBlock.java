@@ -40,11 +40,11 @@ public class RelicChestBlock extends Block {
 
         if (random.nextFloat() < ENCHANT_CHANCE) {
             Optional<HolderSet.Named<Enchantment>> options = server.registryAccess()
-                    .registryOrThrow(Registries.ENCHANTMENT).getTag(EnchantmentTags.ON_RANDOM_LOOT);
+                    .lookupOrThrow(Registries.ENCHANTMENT).get(EnchantmentTags.ON_RANDOM_LOOT);
             loot = EnchantmentHelper.enchantItem(random, loot, 5 + random.nextInt(26),
                     server.registryAccess(), options);
         }
-        loot.set(RelicLoot.MODIFIER.get(), WeaponModifier.roll(random).name());
+        ModifierStats.apply(loot, WeaponModifier.roll(random));
 
         server.removeBlock(pos, false);
         popResource(server, pos, loot);
