@@ -192,6 +192,11 @@ public class Mercenary extends PathfinderMob implements RangedAttackMob {
         super.die(source);
     }
 
+    /** Used by the screenshot test. */
+    public void setLook(int look) {
+        entityData.set(SKIN, look);
+    }
+
     public int skin() {
         return entityData.get(SKIN);
     }

@@ -20,3 +20,12 @@ tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
     options.release = 21
 }
+
+fabricApi {
+    configureTests {
+        createSourceSet = true
+        modId = 'relicloot-test'
+        enableGameTests = false
+        eula = true
+    }
+}
