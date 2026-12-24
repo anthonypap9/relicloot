@@ -116,7 +116,7 @@ public class ModelShots implements FabricClientGameTest {
                 spawn(level, player, town, Job.BUILDER, new BlockPos(-7, 101, -3));
                 player.getInventory().setSelectedSlot(0);
                 player.setItemInHand(InteractionHand.MAIN_HAND, net.minecraft.world.item.ItemStack.EMPTY);
-                miner.mobInteract(player, InteractionHand.MAIN_HAND);
+                player.interactOn(miner, InteractionHand.MAIN_HAND);
             });
             context.waitTicks(10);
             context.takeScreenshot("miner_status");
