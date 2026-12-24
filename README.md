@@ -1,4 +1,4 @@
-# Relic Loot (v0.4.0) - Minecraft 1.21.10, Fabric (needs Fabric API)
+# Relic Loot (v0.5.0) - Minecraft 1.21.10, Fabric (needs Fabric API)
 
 ## Build
 Push to `fabric-1.21.10`. GitHub Actions builds the jar and attaches it to a new Release.
@@ -28,6 +28,9 @@ Put the jar in your `mods` folder.
 - Right-click a citizen with an empty hand: stats and jobs. Guards and archers can join the royal guard (max 4).
 - Every 5 minutes: each worker pays 1 emerald and produces goods. Right-click the Town Hall to collect.
 - With cheats: `/relicloot payday`.
+
+## Looks (v0.5)
+204 original skins (102 men, 102 women). Women use a slim-armed model with a modest bust.
 
 ## Tuning
 - Rarity: `data/relicloot/worldgen/placed_feature/relic_chest.json` (`chance`)

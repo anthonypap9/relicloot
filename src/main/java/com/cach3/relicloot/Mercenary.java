@@ -43,7 +43,9 @@ import net.minecraft.world.level.storage.ValueOutput;
 
 /** A hired fighter. Skins 0 and 1 are male, 2 and 3 are female. */
 public class Mercenary extends PathfinderMob implements RangedAttackMob {
-    public static final int SKINS = 4;
+    public static final int SKINS = 204;
+    /** Skins below this index are men, the rest women. */
+    public static final int MALE_SKINS = 102;
     private static final EntityDataAccessor<Integer> SKIN =
             SynchedEntityData.defineId(Mercenary.class, EntityDataSerializers.INT);
 
@@ -92,7 +94,7 @@ public class Mercenary extends PathfinderMob implements RangedAttackMob {
         home = where;
         int skin = random.nextInt(SKINS);
         entityData.set(SKIN, skin);
-        String[] names = skin < 2 ? MALE : FEMALE;
+        String[] names = skin < MALE_SKINS ? MALE : FEMALE;
         setCustomName(Component.literal(names[random.nextInt(names.length)]));
         setPersistenceRequired();
         randomHeight();
@@ -334,7 +336,7 @@ public class Mercenary extends PathfinderMob implements RangedAttackMob {
         output.putBoolean("Royal", royal);
         output.putInt("Job", job.ordinal());
         output.putLong("Home", home.asLong());
-        output.putInt("Skin", skin());
+        output.putInt("Look", skin());
     }
 
     @Override
@@ -347,7 +349,13 @@ public class Mercenary extends PathfinderMob implements RangedAttackMob {
         royal = input.getBooleanOr("Royal", false);
         job = Job.byIndex(input.getIntOr("Job", 0));
         home = BlockPos.of(input.getLongOr("Home", 0L));
-        entityData.set(SKIN, input.getIntOr("Skin", 0));
+        int look = input.getIntOr("Look", -1);
+        if (look < 0) {
+            // Saves from 0.4 and older had 4 skins: 0-1 men, 2-3 women.
+            int old = input.getIntOr("Skin", 0);
+            look = (old < 2 ? 0 : MALE_SKINS) + Math.floorMod(getUUID().hashCode(), MALE_SKINS);
+        }
+        entityData.set(SKIN, Math.min(look, SKINS - 1));
         addCombatGoal();
     }
 
