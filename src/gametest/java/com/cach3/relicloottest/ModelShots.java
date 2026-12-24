@@ -61,7 +61,7 @@ public class ModelShots implements FabricClientGameTest {
                 com.cach3.relicloot.Workplaces.addField(level, player, new BlockPos(8, 100, 2), new BlockPos(13, 100, 7));
                 TownData.Town town = Towns.townOf(s, player.getUUID());
                 town.members.clear();
-                Job[] jobs = {Job.FARMER, Job.MINER};
+                Job[] jobs = {Job.FARMER, Job.MINER, Job.FARMER};
                 for (int i = 0; i < jobs.length; i++) {
                     var citizen = com.cach3.relicloot.RelicLoot.MERCENARY.create(level, net.minecraft.world.entity.EntitySpawnReason.MOB_SUMMONED);
                     BlockPos at = new BlockPos(6 - i, 101, 10);
