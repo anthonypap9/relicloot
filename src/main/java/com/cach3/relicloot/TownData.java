@@ -38,7 +38,11 @@ public class TownData extends SavedData {
         public int facing;
         public int progress;
 
-        public Build(int design, long origin, long end, int facing, int progress) {
+        /** Which premade structure, or empty for a built-in design. */
+        public String structure;
+
+        public Build(int design, long origin, long end, int facing, int progress, String structure) {
+            this.structure = structure;
             this.design = design;
             this.origin = origin;
             this.end = end;
@@ -51,7 +55,8 @@ public class TownData extends SavedData {
                 Codec.LONG.fieldOf("origin").forGetter((Build b) -> b.origin),
                 Codec.LONG.fieldOf("end").forGetter((Build b) -> b.end),
                 Codec.INT.fieldOf("facing").forGetter((Build b) -> b.facing),
-                Codec.INT.fieldOf("progress").forGetter((Build b) -> b.progress)
+                Codec.INT.fieldOf("progress").forGetter((Build b) -> b.progress),
+                Codec.STRING.optionalFieldOf("structure", "").forGetter((Build b) -> b.structure)
         ).apply(i, Build::new));
     }
 

@@ -8,7 +8,7 @@ public final class CitizenPayloads {
     private CitizenPayloads() {}
 
     /** Server to client: open the citizen screen. */
-    public record Open(int entityId, String name, int job, int[] stats, boolean royal) implements CustomPacketPayload {
+    public record Open(int entityId, String name, int job, int[] stats, boolean royal, String status) implements CustomPacketPayload {
         public static final CustomPacketPayload.Type<Open> TYPE =
                 new CustomPacketPayload.Type<>(Weapons.id("citizen_open"));
         public static final StreamCodec<RegistryFriendlyByteBuf, Open> CODEC = StreamCodec.of(
@@ -18,10 +18,11 @@ public final class CitizenPayloads {
                     buf.writeVarInt(p.job);
                     for (int i = 0; i < 4; i++) buf.writeVarInt(p.stats[i]);
                     buf.writeBoolean(p.royal);
+                    buf.writeUtf(p.status);
                 },
                 buf -> new Open(buf.readVarInt(), buf.readUtf(), buf.readVarInt(),
                         new int[]{buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt()},
-                        buf.readBoolean()));
+                        buf.readBoolean(), buf.readUtf()));
 
         @Override
         public CustomPacketPayload.Type<? extends CustomPacketPayload> type() {

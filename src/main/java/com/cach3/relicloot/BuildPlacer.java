@@ -27,6 +27,8 @@ public final class BuildPlacer {
     private static int turns;
     private static BlockPos pathStart;
     private static long lastClick;
+    private static Structures.Loaded structure;
+    private static String structureId = "";
 
     private BuildPlacer() {}
 
@@ -38,6 +40,12 @@ public final class BuildPlacer {
         pathStart = null;
         say(design.isPath() ? "Click where the path starts. Sneak-click to cancel."
                 : "Aim and click to build. Sneak-click rotates; sneak-click the sky cancels.");
+    }
+
+    public static void startStructure(Structures.Loaded loaded, String id, boolean emeralds, List<Long> claim) {
+        structure = loaded;
+        structureId = id;
+        start(Design.STRUCTURE, emeralds, claim);
     }
 
     public static void init() {
@@ -91,7 +99,7 @@ public final class BuildPlacer {
         }
         BlockPos origin = placing.isPath() ? pathStart : pos;
         ClientPlayNetworking.send(new BuildPayloads.Order(placing.ordinal(), origin, pos,
-                facing(player).get2DDataValue(), withEmeralds));
+                facing(player).get2DDataValue(), withEmeralds, placing == Design.STRUCTURE ? structureId : ""));
         placing = null;
         return InteractionResult.FAIL;
     }
@@ -105,8 +113,10 @@ public final class BuildPlacer {
         if (client.level.getGameTime() % 5 != 0) return;
         BlockPos pos = aim(client);
         if (pos == null) return;
-        List<Design.Placement> plan = placing.plan(client.level,
-                placing.isPath() && pathStart != null ? pathStart : pos, pos, facing(client.player));
+        List<Design.Placement> plan = placing == Design.STRUCTURE
+                ? Structures.arrange(structure, pos, facing(client.player))
+                : placing.plan(client.level,
+                        placing.isPath() && pathStart != null ? pathStart : pos, pos, facing(client.player));
         if (plan.isEmpty()) return;
         boolean inside = plan.stream().allMatch(p -> chunks.contains(new ChunkPos(p.pos()).toLong()));
         var particle = inside ? ParticleTypes.HAPPY_VILLAGER : ParticleTypes.FLAME;

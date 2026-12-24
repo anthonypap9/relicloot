@@ -22,6 +22,7 @@ import net.minecraft.world.level.block.state.BlockState;
 public final class Construction {
     private static final int MAX_QUEUE = 5;
     private static final int MAX_PATH = 64;
+    private static final java.util.Map<TownData.Build, List<Design.Placement>> PLANS = new java.util.WeakHashMap<>();
 
     private Construction() {}
 
@@ -46,6 +47,7 @@ public final class Construction {
             else stone++;
         }
         int emeralds = design.isPath() ? design.emeralds * (plan.size() / 48 + 1) : design.emeralds;
+        if (design == Design.STRUCTURE) emeralds = Math.max(8, (stone + wood) / 12);
         return new Cost(stone, (wood + 3) / 4, emeralds, design == Design.DIRT_PATH);
     }
 
@@ -80,13 +82,20 @@ public final class Construction {
             return;
         }
         Direction facing = Direction.from2DDataValue(order.facing());
-        List<Design.Placement> plan = design.plan(level, origin, end, facing);
+        boolean premade = design == Design.STRUCTURE;
+        Structures.Loaded loaded = premade ? Structures.load(level.getServer(), order.structure()) : null;
+        if (premade && loaded == null) {
+            Towns.say(player, "Couldn't load that structure.");
+            return;
+        }
+        List<Design.Placement> plan = premade
+                ? Structures.arrange(loaded, origin, facing) : design.plan(level, origin, end, facing);
         for (Design.Placement p : plan) {
             if (!town.chunks.contains(new ChunkPos(p.pos()).toLong())) {
                 Towns.say(player, "That doesn't fit inside your claim.");
                 return;
             }
-            if (!design.isPath() && !clearable(level, p.pos())) {
+            if (!design.isPath() && !(premade && p.state().isAir()) && !clearable(level, p.pos())) {
                 Towns.say(player, "Something is in the way at " + p.pos().toShortString() + ".");
                 return;
             }
@@ -107,7 +116,7 @@ public final class Construction {
             }
         }
         if (!pay(player, town, design, plan, order.emeralds())) return;
-        town.builds.add(new TownData.Build(design.ordinal(), origin.asLong(), end.asLong(), order.facing(), 0));
+        town.builds.add(new TownData.Build(design.ordinal(), origin.asLong(), end.asLong(), order.facing(), 0, premade ? order.structure() : ""));
         Towns.data(level.getServer()).setDirty();
     }
 
@@ -203,8 +212,21 @@ public final class Construction {
             BlockPos end = BlockPos.of(build.end);
             if (speed == 0 || !level.isLoaded(origin) || !level.isLoaded(end)) continue;
 
-            List<Design.Placement> plan = Design.byIndex(build.design)
-                    .plan(level, origin, end, Direction.from2DDataValue(build.facing));
+            boolean premade = Design.byIndex(build.design) == Design.STRUCTURE;
+            List<Design.Placement> plan = PLANS.get(build);
+            if (plan == null) {
+                Direction facing = Direction.from2DDataValue(build.facing);
+                if (premade) {
+                    Structures.Loaded loaded = Structures.load(server, build.structure);
+                    plan = loaded == null ? List.of() : Structures.arrange(loaded, origin, facing);
+                } else {
+                    plan = Design.byIndex(build.design).plan(level, origin, end, facing);
+                }
+                // Paths follow the ground as it is, so they are worked out afresh.
+                if (!Design.byIndex(build.design).isPath()) PLANS.put(build, plan);
+            }
+            // Big buildings would take forever at the normal pace.
+            if (premade) speed *= 4;
             boolean path = Design.byIndex(build.design).isPath();
             BlockState last = null;
             BlockPos lastPos = null;
@@ -213,8 +235,9 @@ public final class Construction {
                 BlockState current = level.getBlockState(p.pos());
                 if (current == p.state() || (!path && !clearable(level, p.pos()))) continue;
                 if (level.getBlockEntity(p.pos()) != null) continue;
-                place(level, p);
-                if (!path) support(level, p.pos(), origin.getY());
+                if (premade) level.setBlock(p.pos(), p.state(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+                else place(level, p);
+                if (!path && !p.state().isAir()) support(level, p.pos(), origin.getY());
                 last = p.state();
                 lastPos = p.pos();
                 speed--;

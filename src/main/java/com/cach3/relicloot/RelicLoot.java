@@ -111,6 +111,7 @@ public class RelicLoot implements ModInitializer {
         Towns.init();
         Construction.init();
         Workplaces.init();
+        Structures.init();
         PayloadTypeRegistry.playS2C().register(BuildPayloads.Open.TYPE, BuildPayloads.Open.CODEC);
         PayloadTypeRegistry.playC2S().register(BuildPayloads.Order.TYPE, BuildPayloads.Order.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(BuildPayloads.Order.TYPE, (payload, context) ->
