@@ -1,7 +1,9 @@
 package com.cach3.relicloot;
 
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -43,12 +45,26 @@ public final class Weapons {
                 || stack.is(COMMON_MELEE) || stack.is(COMMON_RANGED) || stack.is(ALLOW);
     }
 
-    /** Scanned on each chest opening, so tag and datapack reloads are always respected. */
-    public static ItemStack random(RandomSource random) {
-        List<Item> pool = new ArrayList<>();
+    /** Built on each chest opening, so tag and datapack reloads are always respected. */
+    public static Map<WeaponTier, List<Item>> pool() {
+        Map<WeaponTier, List<Item>> pool = new EnumMap<>(WeaponTier.class);
         for (Item item : BuiltInRegistries.ITEM) {
-            if (isWeapon(new ItemStack(item))) pool.add(item);
+            ItemStack stack = new ItemStack(item);
+            if (isWeapon(stack)) pool.computeIfAbsent(WeaponTier.of(stack), tier -> new ArrayList<>()).add(item);
         }
-        return pool.isEmpty() ? ItemStack.EMPTY : new ItemStack(pool.get(random.nextInt(pool.size())));
+        return pool;
+    }
+
+    /** Picks a tier by its chance, then any weapon in that tier. */
+    public static ItemStack random(Map<WeaponTier, List<Item>> pool, RandomSource random) {
+        int total = 0;
+        for (WeaponTier tier : pool.keySet()) total += tier.chance;
+        if (total == 0) return ItemStack.EMPTY;
+        int pick = random.nextInt(total);
+        for (Map.Entry<WeaponTier, List<Item>> entry : pool.entrySet()) {
+            pick -= entry.getKey().chance;
+            if (pick < 0) return new ItemStack(entry.getValue().get(random.nextInt(entry.getValue().size())));
+        }
+        return ItemStack.EMPTY;
     }
 }

@@ -2,12 +2,15 @@ package com.cach3.relicloot;
 
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 
 public class RelicLootClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
+        ClientPlayNetworking.registerGlobalReceiver(CaseOpenPayload.TYPE,
+                (payload, context) -> context.client().setScreen(new CaseScreen(payload.reel())));
         ItemTooltipCallback.EVENT.register((stack, context, flag, lines) -> {
             WeaponModifier mod = WeaponModifier.byId(stack.get(RelicLoot.MODIFIER));
             if (mod == null || lines.isEmpty()) return;
