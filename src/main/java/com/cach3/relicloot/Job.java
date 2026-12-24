@@ -11,7 +11,8 @@ public enum Job {
     LUMBERJACK("Lumberjack", 3, Items.IRON_AXE, Items.OAK_LOG),
     MERCHANT("Merchant", 2, Items.BOOK, Items.EMERALD),
     GUARD("Guard", 0, Items.IRON_SWORD, Items.AIR),
-    ARCHER("Archer", 1, Items.BOW, Items.AIR);
+    ARCHER("Archer", 1, Items.BOW, Items.AIR),
+    BUILDER("Builder", 3, Items.IRON_SHOVEL, Items.AIR);
 
     public final String label;
     public final int stat;

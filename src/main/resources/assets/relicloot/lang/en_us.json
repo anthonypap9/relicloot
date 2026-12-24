@@ -6,5 +6,6 @@
   "entity.relicloot.mercenary": "Mercenary",
   "block.relicloot.town_hall": "Town Hall",
   "item.relicloot.claim_deed": "Claim Deed",
-  "item.relicloot.settler_contract": "Settler Contract"
+  "item.relicloot.settler_contract": "Settler Contract",
+  "item.relicloot.builder_plan": "Builder's Plan"
 }

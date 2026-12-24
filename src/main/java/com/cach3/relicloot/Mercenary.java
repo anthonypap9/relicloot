@@ -367,11 +367,19 @@ public class Mercenary extends PathfinderMob implements RangedAttackMob {
 
         @Override
         public boolean canUse() {
+            if (job == Job.BUILDER && getTarget() == null && site() != null && random.nextInt(10) == 0) return true;
             return citizen && !royal && getTarget() == null && random.nextInt(60) == 0;
         }
 
         @Override
         public void start() {
+            BlockPos site = job == Job.BUILDER ? site() : null;
+            if (site != null) {
+                getNavigation().moveTo(site.getX() + 0.5 + random.nextInt(9) - 4, site.getY() + 1,
+                        site.getZ() + 0.5 + random.nextInt(9) - 4, 0.9);
+                swing(InteractionHand.MAIN_HAND);
+                return;
+            }
             boolean strayed = distanceToSqr(home.getX(), home.getY(), home.getZ()) > 144;
             double x = home.getX() + 0.5 + (strayed ? 0 : random.nextInt(17) - 8);
             double z = home.getZ() + 0.5 + (strayed ? 0 : random.nextInt(17) - 8);
@@ -382,6 +390,13 @@ public class Mercenary extends PathfinderMob implements RangedAttackMob {
         public boolean canContinueToUse() {
             return getTarget() == null && !royal && !getNavigation().isDone();
         }
+    }
+
+    /** Where the town is currently building, if anywhere. */
+    private BlockPos site() {
+        if (!(level() instanceof ServerLevel level)) return null;
+        TownData.Town town = Towns.townOf(level.getServer(), owner);
+        return town == null || town.builds.isEmpty() ? null : BlockPos.of(town.builds.get(0).origin);
     }
 
     private class FollowOwnerGoal extends Goal {

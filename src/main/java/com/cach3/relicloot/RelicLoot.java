@@ -60,6 +60,8 @@ public class RelicLoot implements ModInitializer {
     public static final Item CLAIM_DEED = item("claim_deed", ClaimDeedItem::new);
     public static final Item SETTLER_CONTRACT = item("settler_contract", SettlerItem::new);
 
+    public static final Item BUILDER_PLAN = item("builder_plan", BuilderPlanItem::new);
+
     private static Item item(String name, Function<Item.Properties, Item> factory) {
         ResourceKey<Item> key = ResourceKey.create(Registries.ITEM, Weapons.id(name));
         return Registry.register(BuiltInRegistries.ITEM, key, factory.apply(new Item.Properties().setId(key)));
@@ -99,10 +101,12 @@ public class RelicLoot implements ModInitializer {
             entries.accept(TOWN_HALL);
             entries.accept(CLAIM_DEED);
             entries.accept(SETTLER_CONTRACT);
+            entries.accept(BUILDER_PLAN);
         });
         FabricDefaultAttributeRegistry.register(MERCENARY, Mercenary.createAttributes());
         Bosses.init();
         Towns.init();
+        Construction.init();
         PayloadTypeRegistry.playS2C().register(CitizenPayloads.Open.TYPE, CitizenPayloads.Open.CODEC);
         PayloadTypeRegistry.playC2S().register(CitizenPayloads.Action.TYPE, CitizenPayloads.Action.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(CitizenPayloads.Action.TYPE, (payload, context) -> {

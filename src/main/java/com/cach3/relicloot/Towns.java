@@ -94,7 +94,7 @@ public final class Towns {
         } else if (data.ownerOfChunk(chunk) != null) {
             say(player, "This chunk is already claimed.");
         } else {
-            data.towns.put(key, new TownData.Town(pos.asLong(), List.of(chunk), java.util.Map.of(), List.of()));
+            data.towns.put(key, new TownData.Town(pos.asLong(), List.of(chunk), java.util.Map.of(), List.of(), List.of()));
             data.setDirty();
             say(player, "Town founded. Place beds, then hire settlers.");
             return true;

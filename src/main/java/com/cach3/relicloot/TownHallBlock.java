@@ -30,7 +30,9 @@ public class TownHallBlock extends Block {
                                                BlockHitResult hit) {
         if (!(level instanceof ServerLevel server)) return InteractionResult.SUCCESS;
         TownData.Town town = Towns.townOf(server.getServer(), player.getUUID());
-        if (town != null && town.hall == pos.asLong()) Towns.collect(server, player);
+        if (town != null && town.hall == pos.asLong()) {
+            if (!player.isShiftKeyDown() || !Construction.cancel(server, player)) Towns.collect(server, player);
+        }
         else Towns.say(player, "This isn't your town hall.");
         return InteractionResult.CONSUME;
     }

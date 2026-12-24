@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:paper",
+    "minecraft:stick",
+    "minecraft:blue_dye"
+  ],
+  "result": {
+    "id": "relicloot:builder_plan",
+    "count": 1
+  }
+}

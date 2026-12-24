@@ -1,4 +1,4 @@
-# Relic Loot (v0.5.0) - Minecraft 1.21.10, Fabric (needs Fabric API)
+# Relic Loot (v0.6.0) - Minecraft 1.21.10, Fabric (needs Fabric API)
 
 ## Build
 Push to `fabric-1.21.10`. GitHub Actions builds the jar and attaches it to a new Release.
@@ -31,6 +31,12 @@ Put the jar in your `mods` folder.
 
 ## Looks (v0.5)
 204 original skins (102 men, 102 women). Women use a slim-armed model with a modest bust.
+
+## Builders (v0.6)
+- Give a citizen the Builder job. Craft a Builder's Plan (paper, stick, blue dye).
+- Sneak + use changes the design; use on the ground orders it. Paths need a start and an end click.
+- Paid from town storage and inventory in materials, or in emeralds.
+- Sneak + right-click the Town Hall with an empty hand cancels the current job (no refund).
 
 ## Tuning
 - Rarity: `data/relicloot/worldgen/placed_feature/relic_chest.json` (`chance`)

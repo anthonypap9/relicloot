@@ -31,14 +31,41 @@ public class TownData extends SavedData {
         ).apply(i, Member::new));
     }
 
+    public static class Build {
+        public int design;
+        public long origin;
+        public long end;
+        public int facing;
+        public int progress;
+
+        public Build(int design, long origin, long end, int facing, int progress) {
+            this.design = design;
+            this.origin = origin;
+            this.end = end;
+            this.facing = facing;
+            this.progress = progress;
+        }
+
+        static final Codec<Build> CODEC = RecordCodecBuilder.create(i -> i.group(
+                Codec.INT.fieldOf("design").forGetter((Build b) -> b.design),
+                Codec.LONG.fieldOf("origin").forGetter((Build b) -> b.origin),
+                Codec.LONG.fieldOf("end").forGetter((Build b) -> b.end),
+                Codec.INT.fieldOf("facing").forGetter((Build b) -> b.facing),
+                Codec.INT.fieldOf("progress").forGetter((Build b) -> b.progress)
+        ).apply(i, Build::new));
+    }
+
     public static class Town {
+        public List<Build> builds;
         public long hall;
         public List<Long> chunks;
         public Map<String, Member> members;
         /** Indexed by Job: what each job has produced and not yet been collected. */
         public List<Integer> storage;
 
-        public Town(long hall, List<Long> chunks, Map<String, Member> members, List<Integer> storage) {
+        public Town(long hall, List<Long> chunks, Map<String, Member> members, List<Integer> storage,
+                    List<Build> builds) {
+            this.builds = new ArrayList<>(builds);
             this.hall = hall;
             this.chunks = new ArrayList<>(chunks);
             this.members = new HashMap<>(members);
@@ -50,7 +77,8 @@ public class TownData extends SavedData {
                 Codec.LONG.fieldOf("hall").forGetter((Town t) -> t.hall),
                 Codec.LONG.listOf().fieldOf("chunks").forGetter((Town t) -> t.chunks),
                 Codec.unboundedMap(Codec.STRING, Member.CODEC).fieldOf("members").forGetter((Town t) -> t.members),
-                Codec.INT.listOf().fieldOf("storage").forGetter((Town t) -> t.storage)
+                Codec.INT.listOf().fieldOf("storage").forGetter((Town t) -> t.storage),
+                Build.CODEC.listOf().optionalFieldOf("builds", List.of()).forGetter((Town t) -> t.builds)
         ).apply(i, Town::new));
     }
 
