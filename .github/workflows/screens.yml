@@ -20,7 +20,24 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.14'
-      - run: xvfb-run -a gradle runClientGameTest --no-daemon
+      - name: Run game test (dump threads if the world hangs)
+        run: |
+          (
+            for i in $(seq 1 60); do
+              sleep 5
+              PID=$(jps -l | awk '/devlaunchinjector|KnotClient/ {print $1}' | head -1)
+              if [ -n "$PID" ]; then
+                sleep 40
+                for n in 1 2; do
+                  echo "=== DUMP $n ==="
+                  jstack $PID | awk '/^"(Server thread|Render thread|Test thread)"/{p=25} p>0{print "STACK " $0; p--}'
+                  sleep 10
+                done
+                break
+              fi
+            done
+          ) &
+          xvfb-run -a gradle runClientGameTest --no-daemon
       - name: Push screenshots to the screens branch
         if: always()
         run: |
