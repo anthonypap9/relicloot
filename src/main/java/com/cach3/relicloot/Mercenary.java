@@ -415,6 +415,7 @@ public class Mercenary extends PathfinderMob implements RangedAttackMob {
     private class WorkGoal extends Goal {
         private BlockPos target;
         private int time;
+        private int nextLook;
 
         WorkGoal() {
             setFlags(EnumSet.of(Flag.MOVE));
@@ -422,7 +423,8 @@ public class Mercenary extends PathfinderMob implements RangedAttackMob {
 
         @Override
         public boolean canUse() {
-            if (!citizen || (job != Job.FARMER && job != Job.MINER) || tickCount % 20 != 0) return false;
+            if (!citizen || (job != Job.FARMER && job != Job.MINER) || tickCount < nextLook) return false;
+            nextLook = tickCount + 20;
             if (!(level() instanceof ServerLevel level)) return false;
             TownData.Town town = Towns.townOf(level.getServer(), owner);
             if (town == null) return false;
