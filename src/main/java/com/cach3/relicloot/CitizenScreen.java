@@ -56,6 +56,10 @@ public class CitizenScreen extends Screen {
         for (int i = 0; i < 4; i++) {
             graphics.drawString(font, STATS[i] + ": " + info.stats()[i], left, top + 34 + i * 12, 0xFFCCCCCC);
         }
-        graphics.drawCenteredString(font, info.status(), width / 2, top + Job.values().length * 22 + 6, 0xFFFFB84C);
+        int line = top + 126;
+        for (var part : font.split(Component.literal(info.status()), 120)) {
+            graphics.drawString(font, part, left, line, 0xFFFFB84C);
+            line += 10;
+        }
     }
 }
