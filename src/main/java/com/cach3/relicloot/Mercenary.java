@@ -211,6 +211,7 @@ public class Mercenary extends PathfinderMob implements RangedAttackMob {
     protected void registerGoals() {
         goalSelector.addGoal(0, new FloatGoal(this));
         goalSelector.addGoal(3, new FollowOwnerGoal());
+        goalSelector.addGoal(3, new WorkGoal());
         goalSelector.addGoal(4, new TownLifeGoal());
         goalSelector.addGoal(5, new LookAtPlayerGoal(this, Player.class, 8.0F));
     }
@@ -388,6 +389,7 @@ public class Mercenary extends PathfinderMob implements RangedAttackMob {
                 swing(InteractionHand.MAIN_HAND);
                 return;
             }
+            if (job == Job.MINER && level() instanceof ServerLevel) return;
             boolean strayed = distanceToSqr(home.getX(), home.getY(), home.getZ()) > 144;
             double x = home.getX() + 0.5 + (strayed ? 0 : random.nextInt(17) - 8);
             double z = home.getZ() + 0.5 + (strayed ? 0 : random.nextInt(17) - 8);
@@ -405,6 +407,65 @@ public class Mercenary extends PathfinderMob implements RangedAttackMob {
         if (!(level() instanceof ServerLevel level)) return null;
         TownData.Town town = Towns.townOf(level.getServer(), owner);
         return town == null || town.builds.isEmpty() ? null : BlockPos.of(town.builds.get(0).origin);
+    }
+
+    /** Position among citizens with the same job, used to share out workplaces. */
+    private int workerIndex(TownData.Town town) {
+        String me = getUUID().toString();
+        return (int) town.members.entrySet().stream()
+                .filter(e -> e.getValue().job == job.ordinal() && e.getKey().compareTo(me) < 0).count();
+    }
+
+    /** Farmers tend their field; miners go to the working face. */
+    private class WorkGoal extends Goal {
+        private BlockPos target;
+        private int time;
+
+        WorkGoal() {
+            setFlags(EnumSet.of(Flag.MOVE));
+        }
+
+        @Override
+        public boolean canUse() {
+            if (!citizen || (job != Job.FARMER && job != Job.MINER) || tickCount % 20 != 0) return false;
+            if (!(level() instanceof ServerLevel level)) return false;
+            TownData.Town town = Towns.townOf(level.getServer(), owner);
+            if (town == null) return false;
+            target = job == Job.FARMER
+                    ? Workplaces.farmTarget(level, town, workerIndex(town), blockPosition())
+                    : Workplaces.mineFace(town, workerIndex(town));
+            return target != null;
+        }
+
+        @Override
+        public void start() {
+            time = 0;
+            getNavigation().moveTo(target.getX() + 0.5, target.getY() + 1, target.getZ() + 0.5, 0.8);
+        }
+
+        @Override
+        public boolean canContinueToUse() {
+            return time < 200 && citizen && (job == Job.FARMER || job == Job.MINER);
+        }
+
+        @Override
+        public void tick() {
+            time++;
+            if (!(level() instanceof ServerLevel level)) return;
+            boolean there = distanceToSqr(target.getX() + 0.5, target.getY() + 1, target.getZ() + 0.5) < 6.5;
+            if (there && time % 20 == 10) {
+                swing(InteractionHand.MAIN_HAND);
+                if (job == Job.FARMER) {
+                    TownData.Town town = Towns.townOf(level.getServer(), owner);
+                    if (town != null && !town.fields.isEmpty()) Workplaces.farm(level, town, workerIndex(town), target);
+                    time = 200;
+                }
+            } else if (!there && getNavigation().isDone() && time % 20 == 0) {
+                getNavigation().moveTo(target.getX() + 0.5, target.getY() + 1, target.getZ() + 0.5, 0.8);
+                // Stuck for a long time (deep mine, odd terrain): move there directly.
+                if (time >= 160) teleportTo(target.getX() + 0.5, target.getY() + 1, target.getZ() + 0.5);
+            }
+        }
     }
 
     private class FollowOwnerGoal extends Goal {

@@ -1,4 +1,4 @@
-# Relic Loot (v0.7.0) - Minecraft 1.21.10, Fabric (needs Fabric API)
+# Relic Loot (v0.9.0) - Minecraft 1.21.10, Fabric (needs Fabric API)
 
 ## Build
 Push to `fabric-1.21.10`. GitHub Actions builds the jar and attaches it to a new Release.
@@ -22,9 +22,9 @@ Put the jar in your `mods` folder.
 - Sneak + paper: dismiss.
 
 ## Towns (v0.4)
-- Town Hall (banner, gold block, 5 planks) founds a town and claims its chunk. One per player.
-- Claim Deed (paper + 4 emeralds) claims an adjacent chunk. Holding it shows your border.
-- Settler Contract (paper, bread, 4 emeralds) adds a citizen. Needs one bed per citizen.
+- Town Hall (gold ingot, 6 planks) founds a town and claims 3x3 chunks. One per player.
+- Claim Deed (paper + 1 emerald) claims an adjacent chunk. Holding it shows your border.
+- Settler Contract (paper, bread, 1 emerald) adds a citizen. Needs one bed per citizen.
 - Right-click a citizen with an empty hand: stats and jobs. Guards and archers can join the royal guard (max 4).
 - Every 5 minutes: each worker pays 1 emerald and produces goods. Right-click the Town Hall to collect.
 - With cheats: `/relicloot payday`.
@@ -32,11 +32,15 @@ Put the jar in your `mods` folder.
 ## Looks (v0.5)
 204 original skins (102 men, 102 women). Women have their own model: slim arms, narrow waist, wider hips, flared skirts, 3D hair, and are a bit shorter.
 
-## Builders (v0.6)
-- Give a citizen the Builder job. Craft a Builder's Plan (paper, stick, blue dye).
-- Sneak + use changes the design; use on the ground orders it. Paths need a start and an end click.
-- Paid from town storage and inventory in materials, or in emeralds.
+## Builders
+- Give a citizen the Builder job and craft a Builder's Plan (paper, stick).
+- Use it to open the screen: pick a design, choose materials or emeralds, then aim and click.
+- Sneak-click rotates the outline; sneak-click the sky cancels. Green outline fits your claim, flames don't.
 - Sneak + right-click the Town Hall with an empty hand cancels the current job (no refund).
+
+## Workplaces
+- Field Marker (stick, seeds): click two corners (up to 24x24). Farmers till, plant and harvest into the barrel at the corner. Sneak-click a field to remove it.
+- Mine: order it from the Builder's Plan. Miners dig at the bottom; chest carts haul finds to the chests on top.
 
 ## Tuning
 - Rarity: `data/relicloot/worldgen/placed_feature/relic_chest.json` (`chance`)

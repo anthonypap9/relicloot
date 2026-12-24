@@ -3,8 +3,7 @@
   "category": "misc",
   "ingredients": [
     "minecraft:paper",
-    "minecraft:stick",
-    "minecraft:blue_dye"
+    "minecraft:stick"
   ],
   "result": {
     "id": "relicloot:builder_plan",

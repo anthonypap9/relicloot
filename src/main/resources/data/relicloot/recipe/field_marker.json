@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:stick",
+    "minecraft:wheat_seeds"
+  ],
+  "result": {
+    "id": "relicloot:field_marker",
+    "count": 1
+  }
+}
