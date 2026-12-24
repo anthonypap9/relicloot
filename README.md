@@ -1,4 +1,4 @@
-# Relic Loot (v0.6.0) - Minecraft 1.21.10, Fabric (needs Fabric API)
+# Relic Loot (v0.7.0) - Minecraft 1.21.10, Fabric (needs Fabric API)
 
 ## Build
 Push to `fabric-1.21.10`. GitHub Actions builds the jar and attaches it to a new Release.
@@ -30,7 +30,7 @@ Put the jar in your `mods` folder.
 - With cheats: `/relicloot payday`.
 
 ## Looks (v0.5)
-204 original skins (102 men, 102 women). Women use a slim-armed model with a modest bust.
+204 original skins (102 men, 102 women). Women have their own model: slim arms, narrow waist, wider hips, flared skirts, 3D hair, and are a bit shorter.
 
 ## Builders (v0.6)
 - Give a citizen the Builder job. Craft a Builder's Plan (paper, stick, blue dye).

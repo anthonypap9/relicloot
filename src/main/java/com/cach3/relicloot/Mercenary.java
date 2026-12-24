@@ -102,7 +102,10 @@ public class Mercenary extends PathfinderMob implements RangedAttackMob {
 
     private void randomHeight() {
         var scale = getAttribute(Attributes.SCALE);
-        if (scale != null) scale.setBaseValue(0.9 + random.nextDouble() * 0.2);
+        if (scale != null) {
+            double base = skin() < MALE_SKINS ? 0.95 : 0.89;
+            scale.setBaseValue(base + random.nextDouble() * 0.14);
+        }
     }
 
     private boolean fights() {
