@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "relicloot",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "name": "Relic Loot",
   "description": "Rare relic chests, weapon modifiers and XP salvaging.",
   "authors": [

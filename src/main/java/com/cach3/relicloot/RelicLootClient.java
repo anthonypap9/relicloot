@@ -2,6 +2,7 @@ package com.cach3.relicloot;
 
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback;
+import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
@@ -9,6 +10,7 @@ import net.minecraft.network.chat.Component;
 public class RelicLootClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
+        EntityRendererRegistry.register(RelicLoot.MERCENARY, MercenaryRenderer::new);
         ClientPlayNetworking.registerGlobalReceiver(CaseOpenPayload.TYPE,
                 (payload, context) -> context.client().setScreen(new CaseScreen(payload.reel())));
         ItemTooltipCallback.EVENT.register((stack, context, flag, lines) -> {

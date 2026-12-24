@@ -7,6 +7,7 @@ import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.biome.v1.BiomeModifications;
 import net.fabricmc.fabric.api.biome.v1.BiomeSelectors;
 import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
+import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.minecraft.core.Registry;
 import net.minecraft.core.component.DataComponentType;
@@ -14,6 +15,8 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
@@ -39,6 +42,31 @@ public class RelicLoot implements ModInitializer {
     public static final Block SALVAGE_STATION = block("salvage_station", SalvageStationBlock::new,
             BlockBehaviour.Properties.of().strength(3.0F).sound(SoundType.STONE));
 
+    /** Marks a mercenary's starter weapon so it can't be taken and farmed. */
+    public static final DataComponentType<Boolean> ISSUED = Registry.register(
+            BuiltInRegistries.DATA_COMPONENT_TYPE, Weapons.id("issued"),
+            DataComponentType.<Boolean>builder()
+                    .persistent(Codec.BOOL)
+                    .networkSynchronized(ByteBufCodecs.BOOL)
+                    .build());
+
+    public static final EntityType<Mercenary> MERCENARY = mercenaryType();
+    public static final Item BLADE_CONTRACT = contract("blade_contract", false);
+    public static final Item ARCHER_CONTRACT = contract("archer_contract", true);
+
+    private static EntityType<Mercenary> mercenaryType() {
+        ResourceKey<EntityType<?>> key = ResourceKey.create(Registries.ENTITY_TYPE, Weapons.id("mercenary"));
+        return Registry.register(BuiltInRegistries.ENTITY_TYPE, key,
+                EntityType.Builder.<Mercenary>of(Mercenary::new, MobCategory.MISC)
+                        .sized(0.6F, 1.95F).clientTrackingRange(10).build(key));
+    }
+
+    private static Item contract(String name, boolean archer) {
+        ResourceKey<Item> key = ResourceKey.create(Registries.ITEM, Weapons.id(name));
+        return Registry.register(BuiltInRegistries.ITEM, key,
+                new ContractItem(new Item.Properties().setId(key), archer));
+    }
+
     private static Block block(String name, Function<BlockBehaviour.Properties, Block> factory,
                                BlockBehaviour.Properties properties) {
         ResourceKey<Block> blockKey = ResourceKey.create(Registries.BLOCK, Weapons.id(name));
@@ -55,7 +83,11 @@ public class RelicLoot implements ModInitializer {
         ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.FUNCTIONAL_BLOCKS).register(entries -> {
             entries.accept(RELIC_CHEST);
             entries.accept(SALVAGE_STATION);
+            entries.accept(BLADE_CONTRACT);
+            entries.accept(ARCHER_CONTRACT);
         });
+        FabricDefaultAttributeRegistry.register(MERCENARY, Mercenary.createAttributes());
+        Bosses.init();
         BiomeModifications.addFeature(BiomeSelectors.foundInOverworld(),
                 GenerationStep.Decoration.TOP_LAYER_MODIFICATION,
                 ResourceKey.create(Registries.PLACED_FEATURE, Weapons.id("relic_chest")));
