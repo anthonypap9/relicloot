@@ -36,6 +36,7 @@ public class ModelShots implements FabricClientGameTest {
         citizen.settle(player, at);
         level.addFreshEntity(citizen);
         town.members.put(citizen.getUUID().toString(), new TownData.Member(job.ordinal(), List.of(8, 8, 8, 8), 0));
+        player.teleportTo(at.getX() + 0.5, at.getY(), at.getZ() + 1.5);
         citizen.handleAction(player, job.ordinal());
         return citizen;
     }
@@ -116,6 +117,7 @@ public class ModelShots implements FabricClientGameTest {
                 spawn(level, player, town, Job.BUILDER, new BlockPos(-7, 101, -3));
                 player.getInventory().setSelectedSlot(0);
                 player.setItemInHand(InteractionHand.MAIN_HAND, net.minecraft.world.item.ItemStack.EMPTY);
+                player.teleportTo(2.5, 101, -1.5);
                 player.interactOn(miner, InteractionHand.MAIN_HAND);
             });
             context.waitTicks(10);
@@ -148,6 +150,7 @@ public class ModelShots implements FabricClientGameTest {
                 ClientPlayNetworking.send(new BuildPayloads.Order(Design.STRUCTURE.ordinal(),
                         new BlockPos(-14, 100, 2), new BlockPos(-14, 100, 2), 0, false, house));
             });
+            context.waitTicks(20);
             server.runCommand("gamemode spectator @a");
             server.runCommand("tp @a -2 116 -12 0 45");
             context.waitTicks(2400);
