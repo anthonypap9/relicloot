@@ -16,13 +16,16 @@ import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.ArmorModelSet;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.HumanoidMobRenderer;
+import net.minecraft.client.renderer.entity.MobRenderer;
+import net.minecraft.client.renderer.entity.layers.ItemInHandLayer;
 import net.minecraft.client.renderer.entity.layers.HumanoidArmorLayer;
 import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
 import net.minecraft.client.renderer.state.CameraRenderState;
 import net.minecraft.resources.ResourceLocation;
 
 public class MercenaryRenderer
-        extends HumanoidMobRenderer<Mercenary, MercenaryRenderer.State, HumanoidModel<MercenaryRenderer.State>> {
+        // Not HumanoidMobRenderer: its parent resets the model on every draw, undoing the choice in submit().
+        extends MobRenderer<Mercenary, MercenaryRenderer.State, HumanoidModel<MercenaryRenderer.State>> {
 
     public static class State extends HumanoidRenderState {
         int skin;
@@ -41,6 +44,7 @@ public class MercenaryRenderer
         addLayer(new HumanoidArmorLayer<>(this,
                 ArmorModelSet.bake(ModelLayers.PLAYER_ARMOR, context.getModelSet(), HumanoidModel::new),
                 context.getEquipmentRenderer()));
+        addLayer(new ItemInHandLayer<>(this));
     }
 
     private static HumanoidModel<State> build(boolean female) {
@@ -67,7 +71,7 @@ public class MercenaryRenderer
             // Shoulders, a narrow waist, then wider hips.
             CubeListBuilder torso = CubeListBuilder.create()
                     .texOffs(16, 16).addBox(-4, 0, -2, 8, 5, 4)
-                    .texOffs(17, 21).addBox(-3, 5, -2, 6, 3, 4);
+                    .texOffs(16, 21).addBox(-4, 5, -2, 8, 3, 4, new CubeDeformation(-0.4F, 0.0F, -0.2F));
             torso.texOffs(16, 24).addBox(-4, 8, -2, 8, 4, 4, new CubeDeformation(legArmour ? 0.0F : 0.4F));
             PartDefinition body = root.addOrReplaceChild("body", torso, PartPose.ZERO);
             if (!chestArmour) {
@@ -111,6 +115,7 @@ public class MercenaryRenderer
     @Override
     public void extractRenderState(Mercenary entity, State state, float partialTick) {
         super.extractRenderState(entity, state, partialTick);
+        HumanoidMobRenderer.extractHumanoidRenderState(entity, state, partialTick, itemModelResolver);
         state.skin = entity.skin();
     }
 
